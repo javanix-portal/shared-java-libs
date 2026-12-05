@@ -2,7 +2,7 @@
 
 The pilot was `service-skills` (change `shared-libraries` in its `docs/openspec/changes/`). In order:
 
-1. **Gradle.** In `backend/gradle/libs.versions.toml` pin the three versions exactly (`javanix-common-identity`, `-web`, `-testkit`) and the libraries; in `build.gradle.kts` add the repository
+1. **Gradle.** In `backend/gradle/libs.versions.toml` pin the three versions exactly (`identity`, `-web`, `-testkit`) and the libraries; in `build.gradle.kts` add the repository
    `maven { url = uri("https://javanix-portal.github.io/shared-java-libs/maven"); content { includeGroup("com.javanix.portal") } }`,
    `implementation(libs.javanix.common.identity)`, `implementation(libs.javanix.common.web)` and `testImplementation(libs.javanix.common.testkit)`. The app keeps its own Spring starters (the libraries declare Spring `compileOnly`).
 2. **Delete the copies** the libraries own: the security package (properties, security configuration, handlers, principal, management-port guard), the user service and success handler, the identity exceptions and `ExternalProfile`, the identity problem advice, and in `common` the exceptions, `Problems`, `ProblemAdvice`, `Violation`, `ApiMapping`, the request size filter, the SPA resources config and the clock bean. Imports become `com.javanix.portal.identity.*` and `com.javanix.portal.web.*`.
@@ -17,7 +17,7 @@ Gotchas found:
 - Boot applies `server.servlet.session.cookie.*` only through an embedded server, so the library sets the cookie explicitly; do not set those properties in the app.
 - (Fixed in 0.1.1: the startup failure now explains the missing properties and what to import.) A test class that built its context from the old `TestInfra` alone (for example a management-port test with a real server) now needs `PortalTestInfra` as well, or the IdP properties are missing and the context fails with a bind error.
 - The serialized session principal is a new class (`com.javanix.portal.identity.UserPrincipal`): sessions written by the earlier build are unreadable. Harmless before the first deploy.
-- `scripts/check-shared-copies.sh` (infrastructure repository) treats an app whose `libs.versions.toml` names `javanix-common-*` as wired (reported as LIBRARY) and takes the first app that still has a copy as the reference.
+- `scripts/check-shared-copies.sh` (infrastructure repository) treats an app whose `libs.versions.toml` names `*` as wired (reported as LIBRARY) and takes the first app that still has a copy as the reference.
 
 ### pinmap (wired 2026-12-04, the second app, libraries 0.1.1)
 
@@ -25,7 +25,7 @@ The recipe above worked unchanged; what differed from `skills` (all of it is con
 
 - **Public GET paths**: `portal.security.public-get: /api/v1/info, /api/v1/geo/**, /api/v1/shared/*` (the map needs the city data without a session, a shared project is read by its token). `skills` has `/api/v1/info` only.
 - **CSP for MapLibre**: `portal.security.csp.img-src: "blob:"`, `worker-src: "'self', blob:"`, `child-src: "'self', blob:"`. In YAML a value that ends in a colon (`blob:`) must be quoted, or the whole `application.yaml` fails to parse. The library puts the additions after its own sources, so the order inside `img-src` and the position of `worker-src` and `child-src` changed against the old hand-written policy: a test that compares the whole string must compare the directives as sets (pin-map's `PlatformTests` does).
-- **No extra advice class**: pin-map's own `RuleViolationException`, the 503 `timeout` of the public queries, `limit_reached` and the validation handlers are all in `javanix-common-web`; its limits (`pinmap.limits.max-projects`, `max-pins`, `max-connections`) stay in the app and only the body size moved to `portal.limits.max-body-bytes`. The app keeps its create-under-a-race helper (`ConflictRetry`) and a per-request cache in `CurrentUserProvider`.
+- **No extra advice class**: pin-map's own `RuleViolationException`, the 503 `timeout` of the public queries, `limit_reached` and the validation handlers are all in `web`; its limits (`pinmap.limits.max-projects`, `max-pins`, `max-connections`) stay in the app and only the body size moved to `portal.limits.max-body-bytes`. The app keeps its create-under-a-race helper (`ConflictRetry`) and a per-request cache in `CurrentUserProvider`.
 - **Tests**: 324 to 279 (the 45 that moved to the libraries: the properties, the logged OAuth code, the management-port guard, the sign-up locale, the size filter, the problem advice). `ManagementPortTests` starts its own context and needs `@Import({PortalTestInfra.class, TestPostgres.class})`, otherwise the IdP properties are missing. The two frozen ArchUnit stores are empty; their keys changed with the library's fixed rule descriptions, so the old empty store files were deleted and ArchUnit created new ones.
 - **A frontend that sits on a map** needs no change for the libraries, but its `worker-src` and `blob:` directives must be listed, as above.
 - **Chart**: `configmap.yaml` renders `portal:` (`auth.idp.*`, `apps-url`) instead of `pinmap:`, `workload.yaml` passes `"prefix" "portal"`, `image-smoke.sh` uses `PORTAL_AUTH_IDP_*`, and `chart-checks.sh` asserts the secret file `portal.auth.idp.client-secret` and that no `pinmap.auth`, `pinmap.portal` or `PINMAP_` key is rendered. The `pinmap-oidc` Secret and the IdP client are unchanged.

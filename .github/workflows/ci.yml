@@ -26,7 +26,7 @@ jobs:
       - name: Dry-run publish (the layout of the Pages repository)
         run: ./gradlew publish --no-daemon -PpagesDir="$RUNNER_TEMP/site/maven" -Pversion=0.0.0-ci
       - name: The index page of that layout
-        run: scripts/pages-index.sh "$RUNNER_TEMP/site" && grep -q 'javanix-common-identity' "$RUNNER_TEMP/site/index.html"
+        run: scripts/pages-index.sh "$RUNNER_TEMP/site" && grep -q 'com.javanix.portal:identity' "$RUNNER_TEMP/site/index.html"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: failure()
         with:

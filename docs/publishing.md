@@ -1,7 +1,7 @@
 # Publishing the shared Java libraries
 
-The libraries ([README](../README.md): `javanix-common-identity`, `javanix-common-web`,
-`javanix-common-testkit`). A tag `<name>-vX.Y.Z` (name: `identity`, `web` or `testkit`; release product `lib-<name>`) publishes one of them to a **static Maven repository on the
+The libraries ([README](../README.md): `identity`, `web`,
+`testkit`). A tag `<name>-vX.Y.Z` (name: `identity`, `web` or `testkit`; release product `lib-<name>`) publishes one of them to a **static Maven repository on the
 GitHub Pages of this repository**: the branch `gh-pages`, the folder `maven/`. Why this way: [the decision](decision.md). `scripts/release.sh` is in the infrastructure repository (sibling checkout).
 
 ```
@@ -16,9 +16,9 @@ Until 2026-12-05 the libraries lived in the infrastructure repository and were p
 `https://davydov-vyacheslav.github.io/javanix-infrastructure/maven` (identity, web and testkit at 0.1.0 and 0.1.1; that site stays
 as it is, so old builds keep resolving). The repository moved here with its history, and the tags `<name>-v0.1.0`
 and `-v0.1.1` (identity, web, testkit) were recreated on the matching commits so that the numbering goes on; no workflow exists at those commits, so
-pushing them publishes nothing. **Nothing is published at the new URL until the next release**, and the apps still point at the
+pushing them publishes nothing. **The artifacts were renamed too**: `com.javanix.portal:javanix-common-<name>` became `com.javanix.portal:<name>` (0.1.2 is the first version under the new name; the old name stops at 0.1.1). **Nothing is published at the new URL until the next release**, and the apps still point at the
 old URL. To switch the apps: release the libraries here (below), check the new URL, then change the repository URL and the pins
-in each app (`backend/build.gradle.kts`, `backend/gradle/libs.versions.toml`).
+in each app (`backend/build.gradle.kts`, `backend/gradle/libs.versions.toml`: the module `com.javanix.portal:identity` etc.).
 
 ## First release from this repository (once)
 
@@ -40,8 +40,8 @@ exists. So:
    minute or two.
 4. Check it:
    ```
-   curl -fsS https://javanix-portal.github.io/shared-java-libs/maven/com/javanix/portal/javanix-common-identity/maven-metadata.xml
-   curl -fsSI https://javanix-portal.github.io/shared-java-libs/maven/com/javanix/portal/javanix-common-identity/0.1.2/javanix-common-identity-0.1.2.pom
+   curl -fsS https://javanix-portal.github.io/shared-java-libs/maven/com/javanix/portal/identity/maven-metadata.xml
+   curl -fsSI https://javanix-portal.github.io/shared-java-libs/maven/com/javanix/portal/identity/0.1.2/identity-0.1.2.pom
    ```
    and open the root URL (the index page lists every artifact and its versions).
 
@@ -58,7 +58,7 @@ If the workflow fails: the Actions log says which step; the tag can be removed (
 ## Release 0.1.1 (the fixes found by the skills pilot; done 2026-12-04 from the infrastructure repository)
 
 What changed and why: the CHANGELOG.md of each library. Which libraries to tag: **identity and testkit**.
-`javanix-common-web` is unchanged (the stray file that was removed from its sources was never compiled, the jar is identical), so it
+`web` is unchanged (the stray file that was removed from its sources was never compiled, the jar is identical), so it
 stays at 0.1.0.
 
 ```
@@ -68,8 +68,8 @@ scripts/release.sh lib-identity patch
 scripts/release.sh lib-testkit patch
 ```
 
-Check the two new versions in `maven-metadata.xml` on the site, then bump the pins of the wired apps: `javanix-common-identity` and
-`javanix-common-testkit` to 0.1.1 in their `libs.versions.toml` (the web library stays at 0.1.0). Two visible effects in an app after
+Check the two new versions in `maven-metadata.xml` on the site, then bump the pins of the wired apps: `identity` and
+`testkit` to 0.1.1 in their `libs.versions.toml` (the web library stays at 0.1.0). Two visible effects in an app after
 the bump: its Testcontainers tests run on PostgreSQL 17 (the platform's major; an app that wants another image sets
 `portal.testkit.postgres-image`), and a frozen ArchUnit store written by an app's own copy of the rules must be regenerated once
 (see [README.md](../README.md), "The ArchUnit rules and frozen stores"; an empty store needs nothing).
@@ -89,7 +89,7 @@ repositories {
     maven { url = uri("https://javanix-portal.github.io/shared-java-libs/maven") }
 }
 dependencies {
-    implementation("com.javanix.portal:javanix-common-identity:0.1.0")
+    implementation("com.javanix.portal:identity:0.1.0")
 }
 ```
 
@@ -100,7 +100,7 @@ build secret. What each library gives and the properties it reads: [README.md](.
 ```kotlin
 includeBuild("../shared-java-libs")
 ```
-Gradle substitutes `com.javanix.portal:javanix-common-*` by the projects of that build whatever version the app asks for (tried:
+Gradle substitutes `com.javanix.portal:*` by the projects of that build whatever version the app asks for (tried:
 an app resolved all three from the included build with an empty Maven repository).
 
 ## How the artifacts are verified
