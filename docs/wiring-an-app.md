@@ -17,7 +17,6 @@ Gotchas found:
 - Boot applies `server.servlet.session.cookie.*` only through an embedded server, so the library sets the cookie explicitly; do not set those properties in the app.
 - (Fixed in 0.1.1: the startup failure now explains the missing properties and what to import.) A test class that built its context from the old `TestInfra` alone (for example a management-port test with a real server) now needs `PortalTestInfra` as well, or the IdP properties are missing and the context fails with a bind error.
 - The serialized session principal is a new class (`com.javanix.portal.identity.UserPrincipal`): sessions written by the earlier build are unreadable. Harmless before the first deploy.
-- `scripts/check-shared-copies.sh` (infrastructure repository) treats an app whose `libs.versions.toml` names `*` as wired (reported as LIBRARY) and takes the first app that still has a copy as the reference.
 
 ### pinmap (wired 2026-12-04, the second app, libraries 0.1.1)
 

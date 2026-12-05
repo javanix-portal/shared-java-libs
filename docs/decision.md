@@ -16,7 +16,7 @@ See [README.md](../README.md): the libraries, the extension points that carry th
 
 ## When and how
 
-- Not before the first deploy of `skills` (the code has never run in production; a shared artifact would freeze unknown bugs). Until then `scripts/check-shared-copies.sh` (infrastructure repository) guards the copies (see `docs/runbooks/shared-copies.md`).
+- Not before the first deploy of `skills` (the code has never run in production; a shared artifact would freeze unknown bugs).
 - Extract from the hardened copies (the security hardening of 2026-12-04 in pinmap, skills and rwx), in two steps: (1) security core, `common`, observability, the identity test kit and the common ArchUnit rules; (2) the identity layer (entities, `AccountService`, controllers) once the schema is frozen.
 - Wire the apps in turn: skills, pinmap, rwx. After each: `bootJar` (AOT) and `image-smoke.sh`.
 - One breaking step with the portal chart: the property prefix becomes `portal.auth.idp.*` and `portal.*` instead of `{app}.auth.idp.*`; the `prefix` parameter of `portal-lib` is dropped and `portal-lib` gets a version bump.
