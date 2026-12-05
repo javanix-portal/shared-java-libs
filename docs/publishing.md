@@ -16,7 +16,7 @@ Until 2026-12-05 the libraries lived in the infrastructure repository and were p
 `https://davydov-vyacheslav.github.io/javanix-infrastructure/maven` (identity, web and testkit at 0.1.0 and 0.1.1; that site stays
 as it is, so old builds keep resolving). The repository moved here with its history, and the tags `<name>-v0.1.0`
 and `-v0.1.1` (identity, web, testkit) were recreated on the matching commits so that the numbering goes on; no workflow exists at those commits, so
-pushing them publishes nothing. **The artifacts were renamed too**: `com.javanix.portal:javanix-common-<name>` became `com.javanix.portal:<name>` (0.1.2 is the first version under the new name; the old name stops at 0.1.1). **Nothing is published at the new URL until the next release**, and the apps still point at the
+pushing them publishes nothing. **The artifacts were renamed too**: `com.javanix.portal:javanix-common-<name>` became `com.javanix.portal:<name>` (first version under the new name: `web` 0.1.2, `testkit` 0.1.2, `identity` 0.1.3, because `identity` 0.1.2 was released just before the rename and exists as `javanix-common-identity`; the old names stop at 0.1.1, identity at 0.1.2). **Nothing is published at the new URL until the next release**, and the apps still point at the
 old URL. To switch the apps: release the libraries here (below), check the new URL, then change the repository URL and the pins
 in each app (`backend/build.gradle.kts`, `backend/gradle/libs.versions.toml`: the module `com.javanix.portal:identity` etc.).
 
