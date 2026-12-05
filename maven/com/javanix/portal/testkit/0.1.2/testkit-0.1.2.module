@@ -1,0 +1,80 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.javanix.portal",
+    "module": "testkit",
+    "version": "0.1.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "testkit-0.1.2.jar",
+          "url": "testkit-0.1.2.jar",
+          "size": 28297,
+          "sha512": "fbe66dcabfb75997d47e37a274e67e8f1ca497a4bfce69004d99ecc938486a0788f1d0aaa1166c7d982c40adb9e3159c1096bf735362ec2145f5b7540ba00845",
+          "sha256": "563607345f1c7cbf4d2e1ea118848821cb9afc530c00293e8e99fba21134b36b",
+          "sha1": "aa64ada252d335c42e5ce9c55987cdc5df966a84",
+          "md5": "e8162735e3cb0d621cbc59738dc34664"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "testkit-0.1.2.jar",
+          "url": "testkit-0.1.2.jar",
+          "size": 28297,
+          "sha512": "fbe66dcabfb75997d47e37a274e67e8f1ca497a4bfce69004d99ecc938486a0788f1d0aaa1166c7d982c40adb9e3159c1096bf735362ec2145f5b7540ba00845",
+          "sha256": "563607345f1c7cbf4d2e1ea118848821cb9afc530c00293e8e99fba21134b36b",
+          "sha1": "aa64ada252d335c42e5ce9c55987cdc5df966a84",
+          "md5": "e8162735e3cb0d621cbc59738dc34664"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "testkit-0.1.2-sources.jar",
+          "url": "testkit-0.1.2-sources.jar",
+          "size": 12122,
+          "sha512": "df4adcdcb6585bc6ea2f1608647b54206ae9c990246b4816d035a1bf6f7d4b3ebbcd5b2c7c342ea852a475e1bcee7d039b6c9e7a473138bd3faf546918ce11f8",
+          "sha256": "7c001b04364ff7965adb15ccd3e0ef787067d25d808b76ab90529f8c93e15df3",
+          "sha1": "1e053eb607224fccac1b40f0c24f10dabad2b098",
+          "md5": "501479ec65525b8dbe8b6382c30eeab5"
+        }
+      ]
+    }
+  ]
+}
