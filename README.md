@@ -1,8 +1,9 @@
-# Shared Java libraries of the portal
+# shared-java-libs: the Java libraries of the portal
 
 The code that the portal apps (`service-skills`, `service-pinmap`, `service-rwx`) used to keep as three copies, one
-Gradle build with one library per purpose. Decision, hosting and timing: [docs/decisions/shared-java-library.md](../docs/decisions/shared-java-library.md).
-Release and publishing: [docs/runbooks/publish-java-libs.md](../docs/runbooks/publish-java-libs.md).
+Gradle build with one library per purpose. Decision, hosting and timing: [docs/decision.md](docs/decision.md).
+Release and publishing: [docs/publishing.md](docs/publishing.md). Wiring an app to the libraries: [docs/wiring-an-app.md](docs/wiring-an-app.md).
+This code lived in the `infrastructure` repository (`shared/`, history kept) until 2026-12-05.
 
 | Library | Contains | Tests |
 |---|---|---|
@@ -23,7 +24,7 @@ off when a class is missing. Baseline the libraries are built and tested against
 // settings.gradle.kts or build.gradle.kts
 repositories {
     mavenCentral()
-    maven { url = uri("https://davydov-vyacheslav.github.io/javanix-infrastructure/maven") }
+    maven { url = uri("https://javanix-portal.github.io/shared-java-libs/maven") }
 }
 
 dependencies {
@@ -139,30 +140,26 @@ the new ones (`freeze.store.default.allowStoreCreation=true` in the test `archun
 
 ## Release notes
 
-### 0.1.1 (`javanix-common-identity` and `javanix-common-testkit`; `javanix-common-web` is unchanged)
-
-- identity: a failure analyzer explains a missing or invalid `portal.auth.idp.*` (the properties, the chart values, the
-  environment variables, and `@PortalIntegrationTest`/`PortalTestInfra` for tests) instead of the generic binding error.
-- testkit: `TestPostgres` uses PostgreSQL 17, the platform's major (it was 18), and can be overridden; `Api.as(user)` explains a
-  user without a session; the `PortalArchitectureRules` descriptions are fixed text (stable frozen-store keys); the contract is
-  written down above.
-- web: a stray duplicate of `PortalDefaultsEnvironmentPostProcessor.java` outside `src/main/java` was removed from the sources.
-  It was never compiled, so the published jar does not change and no new version is needed.
-
-### 0.1.0
-
-The first release: the security core, the web basics, the testkit.
+Per library: [identity](javanix-common-identity/CHANGELOG.md), [web](javanix-common-web/CHANGELOG.md), [testkit](javanix-common-testkit/CHANGELOG.md).
+0.1.2 (2026-12-05) changes no code: it is the first release from this repository and the first at the new Maven URL.
 
 ## Build and test
 
 ```
-cd shared
 ./gradlew build                      # all three, with tests (no Docker: the Postgres container is for apps' tests)
 ./gradlew :javanix-common-web:test
 ./gradlew publish -PpagesDir=/tmp/maven -Pversion=0.1.0     # a local repository laid out like the Pages site
 ```
 
-Each library is versioned by its own release tag (`javanix-common-<name>-vX.Y.Z`): CI builds and publishes with `-Pversion` taken from the tag. The `gradle.properties` of a module holds only the placeholder `0.0.0-SNAPSHOT` for local builds and is never edited for a release. An app that uses `includeBuild` for co-development gets the library from the included build whatever version it pins.
+Each library is versioned by its own release tag (`<name>-vX.Y.Z`, with name identity, web or testkit; the release product is `lib-<name>`): CI builds and publishes with `-Pversion` taken from the tag. The `gradle.properties` of a module holds only the placeholder `0.0.0-SNAPSHOT` for local builds and is never edited for a release. An app that uses `includeBuild` for co-development gets the library from the included build whatever version it pins.
 `-Pversion`. Co-development with an app, without publishing:
-`includeBuild("../infrastructure/shared")` in the app's `settings.gradle.kts` (never committed; the app's Docker and CI
+`includeBuild("../shared-java-libs")` in the app's `settings.gradle.kts` (never committed; the app's Docker and CI
 builds use the published version). Gradle substitutes the modules `com.javanix.portal:javanix-common-*` by itself.
+
+## License
+
+GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later), see `LICENSE`; the POMs carry it too. Note for the owner: a
+library under the AGPL that an app links makes the app subject to it, and the jars are served publicly on GitHub Pages, so the
+source they are built from is not really private. If the apps are not meant to be AGPL, or the source is to stay private, change the
+licence (for example to a permissive or a proprietary one) in `LICENSE` and `build.gradle.kts` before the first release from this
+repository. Details: [docs/publishing.md](docs/publishing.md).

@@ -9,7 +9,7 @@ site=${1:?usage: pages-index.sh <site-dir>}
 repo="$site/maven"
 group_dir="$repo/com/javanix/portal"
 [[ -d "$group_dir" ]] || { echo "error: no repository in $repo" >&2; exit 1; }
-url=${PAGES_URL:-https://davydov-vyacheslav.github.io/javanix-infrastructure/maven}
+url=${PAGES_URL:-https://javanix-portal.github.io/shared-java-libs/maven}
 
 {
   cat <<HTML
@@ -23,8 +23,7 @@ url=${PAGES_URL:-https://davydov-vyacheslav.github.io/javanix-infrastructure/mav
 </head>
 <body>
 <h1>Javanix shared Java libraries</h1>
-<p>A static Maven repository, published from <a href="https://github.com/davydov-vyacheslav/javanix-infrastructure/tree/main/shared">shared/</a>
-of the infrastructure repository. No credentials are needed to read it.</p>
+<p>A static Maven repository, published from <a href="https://github.com/javanix-portal/shared-java-libs">shared-java-libs</a>. No credentials are needed to read it.</p>
 <pre>repositories {
     maven { url = uri("$url") }
 }</pre>

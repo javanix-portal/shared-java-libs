@@ -27,7 +27,7 @@ subprojects {
                 pom {
                     name = project.name
                     description = "Shared code of the Javanix portal apps (${project.name})."
-                    url = "https://github.com/davydov-vyacheslav/javanix-infrastructure/tree/main/shared/${project.name}"
+                    url = "https://github.com/javanix-portal/shared-java-libs/tree/main/${project.name}"
                     licenses {
                         license {
                             name = "GNU Affero General Public License v3.0 or later"
@@ -35,8 +35,8 @@ subprojects {
                         }
                     }
                     scm {
-                        url = "https://github.com/davydov-vyacheslav/javanix-infrastructure"
-                        connection = "scm:git:https://github.com/davydov-vyacheslav/javanix-infrastructure.git"
+                        url = "https://github.com/javanix-portal/shared-java-libs"
+                        connection = "scm:git:https://github.com/javanix-portal/shared-java-libs.git"
                     }
                 }
             }
