@@ -5,6 +5,8 @@ public final class PortalPaths {
 
     /** Where the IdP returns to; the redirect URI of the client is {@code <app origin>} plus this path. */
     public static final String OIDC_CALLBACK = "/api/v1/auth/oidc/callback";
+    /** Where the IdP posts the back-channel logout token (OIDC Back-Channel Logout 1.0); under the public OIDC paths. */
+    public static final String OIDC_BACKCHANNEL_LOGOUT = "/api/v1/auth/oidc/backchannel-logout";
     /** Starts the sign-in; Spring Security's own path for the registration {@code idp}. */
     public static final String OIDC_START = "/oauth2/authorization/idp";
     public static final String LOGOUT = "/api/v1/auth/logout";

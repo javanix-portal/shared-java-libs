@@ -42,6 +42,8 @@ import org.springframework.security.oauth2.client.registration.InMemoryClientReg
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.DefaultRedirectStrategy;
 import org.springframework.security.web.SecurityFilterChain;
@@ -49,9 +51,11 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.savedrequest.NullRequestCache;
+import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.web.http.CookieSerializer;
 import org.springframework.session.web.http.DefaultCookieSerializer;
 import org.springframework.web.servlet.HandlerExceptionResolver;
@@ -157,7 +161,8 @@ public class PortalIdentityAutoConfiguration {
     @Bean
     SecurityFilterChain portalSecurityFilterChain(HttpSecurity http, ProblemSecurityHandlers problems,
             OAuth2UserService<OidcUserRequest, OidcUser> userService, AuthenticationSuccessHandler loginSuccess,
-            LogoutSuccessHandler logoutSuccess, PortalProperties portal,
+            LogoutSuccessHandler logoutSuccess, PortalProperties portal, ClientRegistrationRepository registrations,
+            ObjectProvider<FindByIndexNameSessionRepository<?>> sessionRepository,
             ObjectProvider<PortalSecurityCustomizer> customizerBeans) throws Exception {
         var customizers = customizerBeans.orderedStream().toList();
         var publicGet = new ArrayList<>(portal.security().publicGet());
@@ -221,6 +226,20 @@ public class PortalIdentityAutoConfiguration {
                         .deleteCookies("SESSION")
                         .logoutSuccessHandler(logoutSuccess))
                 .cors(Customizer.withDefaults());
+        // Back-channel logout: a filter, not a bean (a Filter bean would also be registered with the servlet container);
+        // before the CSRF check because the IdP's server posts it, signed by the token. Needs a session store that can
+        // look sessions up by principal name (the JDBC store can).
+        var indexed = sessionRepository.getIfAvailable();
+        if (indexed != null) {
+            var registration = registrations.findByRegistrationId("idp");
+            var decoder = NimbusJwtDecoder.withJwkSetUri(registration.getProviderDetails().getJwkSetUri())
+                    .jwsAlgorithm(SignatureAlgorithm.RS256)
+                    .jwtProcessorCustomizer(BackchannelLogoutFilter::acceptLogoutTokenType).build();
+            decoder.setJwtValidator(BackchannelLogoutFilter.validator(registration.getProviderDetails().getIssuerUri()));
+            http.addFilterBefore(new BackchannelLogoutFilter(decoder, registration.getClientId(), indexed), CsrfFilter.class);
+        } else {
+            log.warn("No session store with a principal-name index: back-channel logout is off");
+        }
         for (var customizer : customizers) {
             customizer.customize(http);
         }

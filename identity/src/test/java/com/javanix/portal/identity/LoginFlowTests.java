@@ -28,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.security.core.context.SecurityContext;
+import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.MapSessionRepository;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -72,6 +73,15 @@ class LoginFlowTests {
         // the profile comes from the ID token alone
         assertThat(accounts.last().profile())
                 .isEqualTo(new ExternalProfile(sub, "octo", "Octo Cat", "https://a/x.png"));
+    }
+
+    @Test
+    void theSessionIsIndexedByTheIdpSubjectForBackChannelLogout() {
+        var sub = newSub();
+        var cookie = login(sub, c -> { }).expect(302).cookie("SESSION");
+
+        assertThat(Sessions.find(sessions, cookie).<String>getAttribute(FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME))
+                .isEqualTo(sub);
     }
 
     @Test
