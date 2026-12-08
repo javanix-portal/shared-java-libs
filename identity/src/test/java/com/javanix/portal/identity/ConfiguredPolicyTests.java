@@ -53,7 +53,7 @@ class ConfiguredPolicyTests {
         var csp = api.get("/some/route").header("Content-Security-Policy");
 
         assertThat(csp).contains(
-                "img-src 'self' data: https://avatars.githubusercontent.com https://auth.example.com:8443 blob: https://covers.example.org;",
+                "img-src 'self' data: https://avatars.githubusercontent.com https://auth.example.com:8443 https://*.example.com:8443 blob: https://covers.example.org;",
                 "connect-src 'self' https://auth.example.com:8443 https://covers.example.org;")
                 .doesNotContain("apps.json");
     }

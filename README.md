@@ -54,7 +54,7 @@ of the security configuration. Properties can be set from the environment (`PORT
 
 | Property | Meaning | skills | pinmap | rwx |
 |---|---|---|---|---|
-| `portal.apps-url` | public URL of the portal `apps.json`; its origin is added to `img-src` and `connect-src` | set by the chart | set by the chart | set by the chart |
+| `portal.apps-url` | public URL of the portal `apps.json`; its origin is added to `img-src` and `connect-src`, and its sibling hosts (`https://*.<parent domain>`, e.g. `apps.example.com` gives `https://*.example.com`; `*.localhost` locally; none for an IP or a bare two-label host) to `img-src`, so the switcher shows the apps' `/icon.svg` | set by the chart | set by the chart | set by the chart |
 | `portal.security.public-get` | request patterns anyone may GET without a session | `/api/v1/info` | `/api/v1/info`, `/api/v1/geo/**`, `/api/v1/shared/*` | none |
 | `portal.security.csp.<directive>` | sources added to a CSP directive, or a new directive | none | `img-src: blob:`, `worker-src: 'self', blob:`, `child-src: 'self', blob:` (MapLibre) | `img-src` and `connect-src`: the cover hosts (the service worker fetches them), `worker-src: 'self'`, `manifest-src: 'self'` |
 | `portal.security.avatar-host` | the one third-party image host (the IdP's picture claim) | default (GitHub avatars) | default | default |
@@ -72,7 +72,7 @@ failures and, when JPA is on the classpath, a query timeout (503 `timeout`). To 
 advice `@Order(Ordered.HIGHEST_PRECEDENCE)` (the shared one is at `HIGHEST_PRECEDENCE + 10`).
 
 The content security policy the libraries produce: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
-img-src 'self' data: <avatar host> <apps.json origin>; font-src 'self' data:; connect-src 'self' <apps.json origin>;
+img-src 'self' data: <avatar host> <apps.json origin> <sibling hosts wildcard>; font-src 'self' data:; connect-src 'self' <apps.json origin>;
 object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, then the additions. The order of
 sources inside a directive can differ from an app's current string (pinmap: `blob:` came before the avatar host); an app
 test that compares the whole string changes when the app is wired.

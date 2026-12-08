@@ -2,7 +2,11 @@
 
 Versions are the git tags `identity-vX.Y.Z` (release product `lib-identity`); newest first. A published version is never changed.
 
-## Unreleased (next: 0.2.0)
+## Unreleased (next: 0.2.1)
+
+- **CSP `img-src` admits the sibling apps' hosts.** Each app now serves its own icon at `/icon.svg` and `apps.json` points there, so the app switcher shows icons from other hosts. Besides the origin of `portal.apps-url`, `img-src` gets `scheme://*.<parent domain>[:port]` of that host: `https://apps.example.com` adds `https://*.example.com`, `http://apps.localhost:9000` adds `http://*.localhost:9000`. Nothing is added for an IP address, for a host whose parent is a single label other than `localhost` (`apps.com`), or without `portal.apps-url`. An app that does not use the switcher is unaffected. Apps need no change; anything wider can still be set with `portal.security.csp.img-src`.
+
+## 0.2.0 (2026-12-08)
 
 - **Back-channel logout (OIDC Back-Channel Logout 1.0), receiving side.** `POST /api/v1/auth/oidc/backchannel-logout` (`PortalPaths.OIDC_BACKCHANNEL_LOGOUT`, in front of the CSRF check, form parameter `logout_token`) ends every session of the IdP subject: the IdP calls it when the user signs out of any app, so no other app stays signed in as the old user. The token must be signed by the IdP's keys, from the configured issuer, name this client in `aud`, carry the `http://schemas.openid.net/event/backchannel-logout` event, `sub` and `jti`, no `nonce`, and `typ` `logout+jwt`. Answers 200 (also when the subject has no session) or 400 `{"error":"invalid_request"}`.
 - The sign-in now stores the IdP subject as the session's principal-name index (`FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME`), which is how the endpoint finds the sessions. **Sessions created before this version carry no such index and are not ended by a back-channel logout** (they end with their 30 days or at the next sign-in).
