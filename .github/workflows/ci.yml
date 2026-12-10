@@ -14,15 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0   # the tags: the README example is compared with the latest release of each library
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: javanix-portal/internal-ci
-          ref: v1
-          path: .portal-ci
-          sparse-checkout: scripts/ci
-          persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
@@ -36,13 +27,6 @@ jobs:
         run: ./gradlew publish --no-daemon -PpagesDir="$RUNNER_TEMP/site/maven" -Pversion=0.0.0-ci
       - name: The index page of that layout
         run: scripts/pages-index.sh "$RUNNER_TEMP/site" && grep -q 'com.javanix.portal:identity' "$RUNNER_TEMP/site/index.html"
-      # a warning, not a failure: after a release the pull request of the readme-version workflow fixes it
-      - name: The README example shows the latest release of each library
-        run: |
-          for lib in identity web testkit; do
-            latest=$(git tag -l "$lib-v*" | sed -nE "s/^$lib-v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p" | sort -V | tail -1)
-            [ -z "$latest" ] || sh .portal-ci/scripts/ci/sync-readme-version.sh check README.md "com.javanix.portal:$lib:" "$latest"
-          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

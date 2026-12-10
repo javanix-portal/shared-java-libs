@@ -1,7 +1,7 @@
 name: publish
 
 # Publishes one shared Java library to the static Maven repository on the GitHub Pages of this repository when a tag
-# <name>-vX.Y.Z (name: identity, web or testkit) is pushed (scripts/release.sh of the infrastructure repository makes the tag). The repository is the folder maven/ of the
+# <name>-vX.Y.Z (name: identity, web or testkit) is pushed (release.yml makes the tag when the pull request of the Release button is merged). The repository is the folder maven/ of the
 # branch gh-pages; earlier versions stay, and a version is never overwritten. Consumers add
 # https://<owner>.github.io/<repository>/maven to their repositories: no credentials are needed to read it.
 # The only credential here is the workflow's own GITHUB_TOKEN (contents: write, for the push to gh-pages).
@@ -30,9 +30,6 @@ jobs:
   publish:
     needs: [guard]
     runs-on: ubuntu-latest
-    outputs:
-      library: ${{ steps.tag.outputs.library }}
-      version: ${{ steps.tag.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,15 +96,3 @@ jobs:
     with:
       tag: ${{ github.ref_name }}
       changelog: '{module}/CHANGELOG.md'
-
-  # the example in README.md shows the version just published (a pull request, never a push to main)
-  readme-version:
-    needs: [publish]
-    permissions:
-      contents: write
-      pull-requests: write
-    uses: javanix-portal/internal-ci/.github/workflows/readme-version.yml@v1
-    with:
-      name: ${{ needs.publish.outputs.library }}
-      version: ${{ needs.publish.outputs.version }}
-      prefix: 'com.javanix.portal:${{ needs.publish.outputs.library }}:'

@@ -1,0 +1,37 @@
+{
+  "components": {
+    "identity": {
+      "tag-prefix": "identity-v",
+      "changelog": "identity/CHANGELOG.md",
+      "version-files": [],
+      "readme-examples": [
+        {
+          "file": "README.md",
+          "prefix": "com.javanix.portal:identity:"
+        }
+      ]
+    },
+    "web": {
+      "tag-prefix": "web-v",
+      "changelog": "web/CHANGELOG.md",
+      "version-files": [],
+      "readme-examples": [
+        {
+          "file": "README.md",
+          "prefix": "com.javanix.portal:web:"
+        }
+      ]
+    },
+    "testkit": {
+      "tag-prefix": "testkit-v",
+      "changelog": "testkit/CHANGELOG.md",
+      "version-files": [],
+      "readme-examples": [
+        {
+          "file": "README.md",
+          "prefix": "com.javanix.portal:testkit:"
+        }
+      ]
+    }
+  }
+}

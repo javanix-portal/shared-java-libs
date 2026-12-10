@@ -1,0 +1,46 @@
+name: release
+
+# The Release button: Actions > release > Run workflow, pick the library and the bump (or give a version). It opens the pull
+# request that changes everything a release changes (the changelog entry from `## [Unreleased]` of the library, the version in
+# the README example; see .github/release.json). Merging it releases: on the push to main the tag <library>-vX.Y.Z is made from
+# the merged state and starts publish.yml (guard, Maven repository on Pages, GitHub Release). Nobody pushes a tag by hand.
+# Needs the secret RELEASE_TOKEN (docs/publishing.md): a tag pushed with the default token would start no workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      component:
+        description: the library to release
+        type: choice
+        options: [identity, web, testkit]
+        required: true
+      bump:
+        description: the kind of release (ignored when a version is given)
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      version:
+        description: optional exact version X.Y.Z instead of the bump
+        type: string
+        default: ''
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    uses: javanix-portal/internal-ci/.github/workflows/release-prepare.yml@v1
+    with:
+      component: ${{ inputs.component }}
+      bump: ${{ inputs.bump }}
+      version: ${{ inputs.version }}
+    secrets:
+      token: ${{ secrets.RELEASE_TOKEN }}
+
+  tag:
+    if: ${{ github.event_name == 'push' }}
+    uses: javanix-portal/internal-ci/.github/workflows/release-tag.yml@v1
+    secrets:
+      token: ${{ secrets.RELEASE_TOKEN }}

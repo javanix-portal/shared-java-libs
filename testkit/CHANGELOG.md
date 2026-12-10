@@ -2,6 +2,8 @@
 
 Versions are the git tags `testkit-vX.Y.Z` (release product `lib-testkit`); newest first. A published version is never changed.
 
+## [Unreleased]
+
 ## 0.1.2 (2026-12-05)
 
 - Repository move (2026-12-05): the library now lives in `shared-java-libs` and is published to `https://javanix-portal.github.io/shared-java-libs/maven`. No change to the code or the public API. The POM points at the new repository.

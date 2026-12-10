@@ -1,8 +1,8 @@
 # Publishing the shared Java libraries
 
 The libraries ([README](../README.md): `identity`, `web`,
-`testkit`). A tag `<name>-vX.Y.Z` (name: `identity`, `web` or `testkit`; release product `lib-<name>`) publishes one of them to a **static Maven repository on the
-GitHub Pages of this repository**: the branch `gh-pages`, the folder `maven/`. Why this way: [the decision](decision.md). `scripts/release.sh` is in the infrastructure repository (sibling checkout).
+`testkit`). A tag `<name>-vX.Y.Z` (name: `identity`, `web` or `testkit`) publishes one of them to a **static Maven repository on the
+GitHub Pages of this repository**: the branch `gh-pages`, the folder `maven/`. Why this way: [the decision](decision.md). The tag is made by the Release button (below), never by hand.
 
 ```
 https://javanix-portal.github.io/shared-java-libs/maven
@@ -26,14 +26,8 @@ The branch `gh-pages` does not exist until the first publish, and GitHub Pages c
 exists. So:
 
 1. Make sure `main` is pushed with `.github/workflows/` and the CI run of `ci.yml` is green (Actions tab).
-2. Release the libraries (independent, any order), from the infrastructure repository:
-   ```
-   scripts/release.sh lib-identity patch -n     # dry run: 0.1.1 -> 0.1.2
-   scripts/release.sh lib-identity patch
-   scripts/release.sh lib-web patch             # 0.1.1 -> 0.1.2
-   scripts/release.sh lib-testkit patch
-   ```
-   Each pushes an annotated tag; the workflow `publish` builds and tests that library, creates the orphan branch
+2. Release the libraries (independent, any order) with the Release button (see "Every later release"). Each release ends in
+   an annotated tag; the workflow `publish` builds and tests that library, creates the orphan branch
    `gh-pages` if needed, publishes into `maven/`, writes `index.html` and pushes. Releasing a library whose code did not change
    still gives the apps a version at the new URL.
 3. Settings, Pages: **Source: Deploy from a branch**, branch `gh-pages`, folder `/ (root)`. The first deployment takes a
@@ -61,12 +55,7 @@ What changed and why: the CHANGELOG.md of each library. Which libraries to tag: 
 `web` is unchanged (the stray file that was removed from its sources was never compiled, the jar is identical), so it
 stays at 0.1.0.
 
-```
-# on main, clean tree, CI green
-scripts/release.sh lib-identity patch -n     # dry run: 0.1.0 -> 0.1.1
-scripts/release.sh lib-identity patch
-scripts/release.sh lib-testkit patch
-```
+(Done with the old script `scripts/release.sh lib-<name> patch`, which no longer releases libraries.)
 
 Check the two new versions in `maven-metadata.xml` on the site, then bump the pins of the wired apps: `identity` and
 `testkit` to 0.1.1 in their `libs.versions.toml` (the web library stays at 0.1.0). Two visible effects in an app after
@@ -76,7 +65,12 @@ the bump: its Testcontainers tests run on PostgreSQL 17 (the platform's major; a
 
 ## Every later release
 
-`scripts/release.sh lib-<name> <major|minor|patch>`. The tag must be on `main`. **A published version is immutable**: the
+**The Release button.** Write the notes of each change under `## [Unreleased]` of the library's `CHANGELOG.md`. To release: Actions >
+`release` > Run workflow, choose the library and `patch`/`minor`/`major` (or an exact version). The workflow opens the pull request
+`release/<library>-<version>` that turns Unreleased into the entry of the version and sets the version in the README example
+(`.github/release.json` lists the files). Merge it: the workflow then makes the tag `<library>-vX.Y.Z` on the merged commit, and the tag
+starts `publish.yml`. Nobody edits a version or pushes a tag by hand. Details and the setup (the secret `RELEASE_TOKEN`):
+[internal-ci/docs/release.md](https://github.com/javanix-portal/internal-ci/blob/main/docs/release.md). **A published version is immutable**: the
 workflow refuses a version that already exists in the repository. A mistake is fixed by the next patch version; a bad
 version is removed by hand from the `gh-pages` branch (delete its folder and the line in `maven-metadata.xml`) and must
 never be reused. Releases queue (one publisher at a time) and the push retries when another release pushed first.

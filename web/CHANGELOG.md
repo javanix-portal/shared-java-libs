@@ -2,6 +2,10 @@
 
 Versions are the git tags `web-vX.Y.Z` (release product `lib-web`); newest first. A published version is never changed.
 
+## [Unreleased]
+
+- No change to the code or the public API. Released to prove the Release button: the pull request that turns this section into the entry and updates the README example, and the tag made from the merged state.
+
 ## 0.1.3 (2026-12-10)
 
 - No change to the code or the public API. Released to prove the release chain after the CI moved to `internal-ci`: the guard, the GitHub Release and the pull request that updates the version in the README example (`readme-version`).

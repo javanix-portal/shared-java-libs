@@ -2,6 +2,8 @@
 
 Versions are the git tags `identity-vX.Y.Z` (release product `lib-identity`); newest first. A published version is never changed.
 
+## [Unreleased]
+
 ## Unreleased (next: 0.2.1)
 
 - **CSP `img-src` admits the sibling apps' hosts.** Each app now serves its own icon at `/icon.svg` and `apps.json` points there, so the app switcher shows icons from other hosts. Besides the origin of `portal.apps-url`, `img-src` gets `scheme://*.<parent domain>[:port]` of that host: `https://apps.example.com` adds `https://*.example.com`, `http://apps.localhost:9000` adds `http://*.localhost:9000`. Nothing is added for an IP address, for a host whose parent is a single label other than `localhost` (`apps.com`), or without `portal.apps-url`. An app that does not use the switcher is unaffected. Apps need no change; anything wider can still be set with `portal.security.csp.img-src`.
