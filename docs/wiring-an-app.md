@@ -12,6 +12,8 @@ The pilot was `service-skills` (change `shared-libraries` in its `docs/openspec/
 6. **Tests.** Delete the tests of the deleted classes (their twins are in the libraries). The app's `@IntegrationTest` becomes `@PortalIntegrationTest` plus `@Import(<the app's TestInfra>)`, and `TestInfra` keeps only the app's fixtures (the test users); the test user type implements `Api.SessionCarrier` (a public `cookie()`). A test that starts its own context imports `PortalTestInfra` and `TestPostgres`. `ArchitectureTests` calls `PortalArchitectureRules`.
 7. **Verify**: `./gradlew test`; `./gradlew bootJar` (runs `processAot`); `docker build` (the libraries come from the public URL, no credentials); the app's `image-smoke.sh`; then compare the observable behaviour of the image with the old one (the policy header byte for byte, cookies, problem codes, the logout JSON, the 413).
 
+8. **Dependabot.** The Pages repository answers 404 for every other artifact, and Dependabot treats that as a private registry and fails the whole gradle update. Declare it in the app's `.github/dependabot.yml` as a `maven-repository` registry `portal-libs` (url `https://javanix-portal.github.io/shared-java-libs/maven`, username `public`, password `${{secrets.PORTAL_LIBS_PASSWORD}}`) and put `registries: [portal-libs]` on the gradle entry; the organization has the Dependabot secret `PORTAL_LIBS_PASSWORD` (any value), grant it to the new repository. Copy the block from `service-skills/.github/dependabot.yml`.
+
 Gotchas found:
 
 - Boot applies `server.servlet.session.cookie.*` only through an embedded server, so the library sets the cookie explicitly; do not set those properties in the app.
