@@ -22,7 +22,7 @@ jobs:
   guard:
     permissions:
       contents: read
-    uses: javanix-portal/infrastructure/.github/workflows/release-guard.yml@main
+    uses: javanix-portal/internal-ci/.github/workflows/release-guard.yml@v1
     with:
       tag: ${{ github.ref_name }}
       changelog: '{module}/CHANGELOG.md'
@@ -30,6 +30,9 @@ jobs:
   publish:
     needs: [guard]
     runs-on: ubuntu-latest
+    outputs:
+      library: ${{ steps.tag.outputs.library }}
+      version: ${{ steps.tag.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,7 +95,19 @@ jobs:
     needs: [publish]
     permissions:
       contents: write
-    uses: javanix-portal/infrastructure/.github/workflows/github-release.yml@main
+    uses: javanix-portal/internal-ci/.github/workflows/github-release.yml@v1
     with:
       tag: ${{ github.ref_name }}
       changelog: '{module}/CHANGELOG.md'
+
+  # the example in README.md shows the version just published (a pull request, never a push to main)
+  readme-version:
+    needs: [publish]
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: javanix-portal/internal-ci/.github/workflows/readme-version.yml@v1
+    with:
+      name: ${{ needs.publish.outputs.library }}
+      version: ${{ needs.publish.outputs.version }}
+      prefix: 'com.javanix.portal:${{ needs.publish.outputs.library }}:'

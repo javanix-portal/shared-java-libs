@@ -31,9 +31,9 @@ repositories {
 }
 
 dependencies {
-    implementation("com.javanix.portal:identity:0.1.0")
-    implementation("com.javanix.portal:web:0.1.0")
-    testImplementation("com.javanix.portal:testkit:0.1.0")
+    implementation("com.javanix.portal:identity:0.2.1")
+    implementation("com.javanix.portal:web:0.1.2")
+    testImplementation("com.javanix.portal:testkit:0.1.2")
 }
 ```
 
