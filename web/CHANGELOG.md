@@ -2,6 +2,10 @@
 
 Versions are the git tags `web-vX.Y.Z` (release product `lib-web`); newest first. A published version is never changed.
 
+## 0.1.3 (2026-12-10)
+
+- No change to the code or the public API. Released to prove the release chain after the CI moved to `internal-ci`: the guard, the GitHub Release and the pull request that updates the version in the README example (`readme-version`).
+
 ## 0.1.2 (2026-12-05)
 
 - Repository move (2026-12-05): the library now lives in `shared-java-libs` and is published to `https://javanix-portal.github.io/shared-java-libs/maven`. No change to the code or the public API. The POM points at the new repository.
