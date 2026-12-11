@@ -4,6 +4,8 @@ Versions are the git tags `web-vX.Y.Z` (release product `lib-web`); newest first
 
 ## [Unreleased]
 
+## [0.1.4] (2026-12-11)
+
 - No change to the code or the public API. Released to prove the Release button: the pull request that turns this section into the entry and updates the README example, and the tag made from the merged state.
 
 ## 0.1.3 (2026-12-10)
