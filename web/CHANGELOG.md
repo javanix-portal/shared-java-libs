@@ -4,6 +4,10 @@ Versions are the git tags `web-vX.Y.Z` (release product `lib-web`); newest first
 
 ## [Unreleased]
 
+## [0.1.6] (2026-12-11)
+
+- No changes were recorded for this release.
+
 ## [0.1.5] (2026-12-11)
 
 - No changes were recorded for this release.
