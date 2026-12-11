@@ -1,0 +1,80 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.javanix.portal",
+    "module": "web",
+    "version": "0.1.4",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "web-0.1.4.jar",
+          "url": "web-0.1.4.jar",
+          "size": 20835,
+          "sha512": "2a687a65f9670707657350a7612568c81608cf890ef2a0530fa2165f8069022ff72f0ce5af792c0ae956a692986b48dffdecb834540a38048ce1f1951f28f1ec",
+          "sha256": "f80db487efe78d5b75621fd1b6efcb60af15fc3ab0274c87aa68d1ade610d200",
+          "sha1": "7bd1b290c764da1651804e7acc41991c38c91215",
+          "md5": "263d0e15d3695560f4956efb80cda9aa"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "web-0.1.4.jar",
+          "url": "web-0.1.4.jar",
+          "size": 20835,
+          "sha512": "2a687a65f9670707657350a7612568c81608cf890ef2a0530fa2165f8069022ff72f0ce5af792c0ae956a692986b48dffdecb834540a38048ce1f1951f28f1ec",
+          "sha256": "f80db487efe78d5b75621fd1b6efcb60af15fc3ab0274c87aa68d1ade610d200",
+          "sha1": "7bd1b290c764da1651804e7acc41991c38c91215",
+          "md5": "263d0e15d3695560f4956efb80cda9aa"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "web-0.1.4-sources.jar",
+          "url": "web-0.1.4-sources.jar",
+          "size": 12687,
+          "sha512": "b8c76158674ebae1ee09d8ec23fd6a84230bbef217c7cb98d2000afcea5564c6c2ab6924acfc716fd0835d51821989b66dc824126642406cdbb7cfc39cefa3c0",
+          "sha256": "19e752cc16e3a86ab21a1d969bbacf4884ccf710fe814a732802ff4dda2d73aa",
+          "sha1": "43211ca04b626edf92c44e553e956b0a7bb398f2",
+          "md5": "d5950225d9ea8cf1f7aea773b580ca4f"
+        }
+      ]
+    }
+  ]
+}
