@@ -4,7 +4,7 @@ name: release
 # request that changes everything a release changes (the changelog entry from `## [Unreleased]` of the library, the version in
 # the README example; see .github/release.json). Merging it releases: on the push to main the tag <library>-vX.Y.Z is made from
 # the merged state and starts publish.yml (guard, Maven repository on Pages, GitHub Release). Nobody pushes a tag by hand.
-# Needs the secret RELEASE_TOKEN (docs/publishing.md): a tag pushed with the default token would start no workflow.
+# Needs the release GitHub App of the organization (internal-ci/docs/release.md): a tag pushed with the default token would start no workflow.
 on:
   workflow_dispatch:
     inputs:
@@ -36,11 +36,14 @@ jobs:
       component: ${{ inputs.component }}
       bump: ${{ inputs.bump }}
       version: ${{ inputs.version }}
+      app-id: ${{ vars.RELEASE_APP_ID }}
     secrets:
-      token: ${{ secrets.RELEASE_TOKEN }}
+      app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
   tag:
     if: ${{ github.event_name == 'push' }}
     uses: javanix-portal/internal-ci/.github/workflows/release-tag.yml@v1
+    with:
+      app-id: ${{ vars.RELEASE_APP_ID }}
     secrets:
-      token: ${{ secrets.RELEASE_TOKEN }}
+      app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

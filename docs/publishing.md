@@ -69,7 +69,7 @@ the bump: its Testcontainers tests run on PostgreSQL 17 (the platform's major; a
 `release` > Run workflow, choose the library and `patch`/`minor`/`major` (or an exact version). The workflow opens the pull request
 `release/<library>-<version>` that turns Unreleased into the entry of the version and sets the version in the README example
 (`.github/release.json` lists the files). Merge it: the workflow then makes the tag `<library>-vX.Y.Z` on the merged commit, and the tag
-starts `publish.yml`. Nobody edits a version or pushes a tag by hand. Details and the setup (the secret `RELEASE_TOKEN`):
+starts `publish.yml`. Nobody edits a version or pushes a tag by hand. Details and the setup (the organization's release GitHub App):
 [internal-ci/docs/release.md](https://github.com/javanix-portal/internal-ci/blob/main/docs/release.md). **A published version is immutable**: the
 workflow refuses a version that already exists in the repository. A mistake is fixed by the next patch version; a bad
 version is removed by hand from the `gh-pages` branch (delete its folder and the line in `maven-metadata.xml`) and must
