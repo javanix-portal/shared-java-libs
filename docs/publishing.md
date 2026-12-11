@@ -55,7 +55,6 @@ What changed and why: the CHANGELOG.md of each library. Which libraries to tag: 
 `web` is unchanged (the stray file that was removed from its sources was never compiled, the jar is identical), so it
 stays at 0.1.0.
 
-(Done with the old script `scripts/release.sh lib-<name> patch`, which no longer releases libraries.)
 
 Check the two new versions in `maven-metadata.xml` on the site, then bump the pins of the wired apps: `identity` and
 `testkit` to 0.1.1 in their `libs.versions.toml` (the web library stays at 0.1.0). Two visible effects in an app after
