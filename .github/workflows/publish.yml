@@ -30,6 +30,9 @@ jobs:
   publish:
     needs: [guard]
     runs-on: ubuntu-latest
+    outputs:
+      library: ${{ steps.tag.outputs.library }}
+      version: ${{ steps.tag.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,3 +99,16 @@ jobs:
     with:
       tag: ${{ github.ref_name }}
       changelog: '{module}/CHANGELOG.md'
+
+  # a pull request in every app that uses the library (internal-ci/config/consumers.json, docs/dependencies.md)
+  bump-consumers:
+    needs: [publish]
+    permissions:
+      contents: read
+    uses: javanix-portal/internal-ci/.github/workflows/bump-consumers.yml@v1
+    with:
+      component: ${{ needs.publish.outputs.library }}
+      version: ${{ needs.publish.outputs.version }}
+      app-id: ${{ vars.RELEASE_APP_ID }}
+    secrets:
+      app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
