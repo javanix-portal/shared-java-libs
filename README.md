@@ -32,7 +32,7 @@ repositories {
 
 dependencies {
     implementation("com.javanix.portal:identity:0.2.1")
-    implementation("com.javanix.portal:web:0.1.6")
+    implementation("com.javanix.portal:web:0.1.7")
     testImplementation("com.javanix.portal:testkit:0.1.2")
 }
 ```
