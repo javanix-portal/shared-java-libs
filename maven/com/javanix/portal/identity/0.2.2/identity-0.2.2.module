@@ -1,0 +1,80 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.javanix.portal",
+    "module": "identity",
+    "version": "0.2.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "identity-0.2.2.jar",
+          "url": "identity-0.2.2.jar",
+          "size": 49504,
+          "sha512": "3201885f4235e33f721bd0309af2a1e55fb15834989155aa81a5a13d161d5b0d47afaa9df501b2b0c1382f43458bd0b3d185cb91160eebe0cf8113b071b5d5a3",
+          "sha256": "dc63a2bfd67e40217fad14e34a3914d3ec7aa9b0b51c810addc94a1e5da80fb2",
+          "sha1": "3dfc0b0527e06c012830322d06a14768b31e1bac",
+          "md5": "a617dc22ed27410f3141ceedd8294bce"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "identity-0.2.2.jar",
+          "url": "identity-0.2.2.jar",
+          "size": 49504,
+          "sha512": "3201885f4235e33f721bd0309af2a1e55fb15834989155aa81a5a13d161d5b0d47afaa9df501b2b0c1382f43458bd0b3d185cb91160eebe0cf8113b071b5d5a3",
+          "sha256": "dc63a2bfd67e40217fad14e34a3914d3ec7aa9b0b51c810addc94a1e5da80fb2",
+          "sha1": "3dfc0b0527e06c012830322d06a14768b31e1bac",
+          "md5": "a617dc22ed27410f3141ceedd8294bce"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "identity-0.2.2-sources.jar",
+          "url": "identity-0.2.2-sources.jar",
+          "size": 29333,
+          "sha512": "a1ce0cb0126189b756b9b3a3d0babab331c44f96db22530bb41cda6a80f30a3e925c0aa9e86839bad6dd5fa5e6decc2a0a9c9a7334581270e3ad9d518ec28e97",
+          "sha256": "f4e142d26c076222c5aa8f4ef041ef13d6b4ba28d8c692c82414679b427e27a1",
+          "sha1": "2141509d0f01f2d9502c718620c4609c76ecbd7d",
+          "md5": "458b710351607c9774ecdda9cf0c3564"
+        }
+      ]
+    }
+  ]
+}
