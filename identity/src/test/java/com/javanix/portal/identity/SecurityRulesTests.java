@@ -76,18 +76,17 @@ class SecurityRulesTests {
     }
 
     @Test
-    void accountDeleteRedirectsToTheIdpWithoutASessionAndStartsNone() {
-        var res = api.noCsrf().get("/account/delete").expect(302);
+    void getAccountDeleteIsNoRedirectAndNoPublicRuleOfItsOwn() {
+        var res = api.noCsrf().get("/account/delete");
 
-        assertThat(res.header("Location")).isEqualTo(idp.issuer() + "/account/delete");
+        // falls to the normal rules (here the SPA-shell GET rule), like any unknown path
+        assertThat(res.raw().getStatus()).isNotIn(301, 302, 303, 307, 308);
+        assertThat(res.header("Location")).isNull();
         assertThat(res.cookie("SESSION")).as("no session is created").isNull();
     }
 
     @Test
-    void accountDeleteRedirectsASignedInUserTooAndOnlyForGet() {
-        var user = Sessions.signedIn(sessions, UUID.randomUUID());
-        api.withCookie(user).get("/account/delete").expect(302);
-
+    void otherMethodsOnAccountDeleteAreRefusedWithoutARedirect() {
         var post = api.noCsrf().send(HttpMethod.POST, "/account/delete", "{}");
         assertThat(post.raw().getStatus()).isBetween(400, 499);
         assertThat(post.header("Location")).isNull();

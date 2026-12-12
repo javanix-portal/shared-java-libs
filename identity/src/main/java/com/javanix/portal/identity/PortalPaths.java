@@ -10,8 +10,11 @@ public final class PortalPaths {
     /** Starts the sign-in; Spring Security's own path for the registration {@code idp}. */
     public static final String OIDC_START = "/oauth2/authorization/idp";
     /**
-     * Public, GET only: answers 302 to the IdP's account deletion page (<code>&lt;issuer&gt;/account/delete</code>). The app
-     * sends the user here after it erased its data, when the app's own session is already gone.
+     * Account deletion, same origin. Only {@code POST} is served: signed-in users only, CSRF-checked; the app calls the
+     * IdP server to server with the session's ID token and answers {@code 200 {"redirect": ...}} (502
+     * {@code {"error":"idp_unreachable"}} if the IdP fails, 409 {@code {"error":"id_token_missing"}} if the session has
+     * no ID token: sign out and in again, then retry); the app's own session is ended later by the IdP's back-channel
+     * notice. Any other method, GET included, gets the normal rules of an unknown path.
      */
     public static final String ACCOUNT_DELETE = "/account/delete";
     public static final String LOGOUT = "/api/v1/auth/logout";

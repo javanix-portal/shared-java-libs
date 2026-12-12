@@ -21,6 +21,7 @@ import org.springframework.boot.actuate.autoconfigure.web.server.ConditionalOnMa
 import org.springframework.boot.actuate.autoconfigure.web.server.ManagementPortType;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -52,6 +53,7 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
@@ -59,6 +61,7 @@ import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.web.http.CookieSerializer;
 import org.springframework.session.web.http.DefaultCookieSerializer;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -100,6 +103,18 @@ public class PortalIdentityAutoConfiguration {
     @Bean
     ClientRegistrationRepository clientRegistrations(IdpProperties idp) {
         return new InMemoryClientRegistrationRepository(idp.registration());
+    }
+
+    // The server-to-server call of POST /account/delete. The base is the same in-cluster address as the token call.
+    // Timeouts: portal.auth.idp.connect-timeout (default 5s) and portal.auth.idp.read-timeout (default 10s).
+    @Bean
+    @ConditionalOnMissingBean
+    IdpAccountClient idpAccountClient(IdpProperties idp, ObjectProvider<RestClient.Builder> builder,
+            @Value("${portal.auth.idp.connect-timeout:5s}") Duration connectTimeout,
+            @Value("${portal.auth.idp.read-timeout:10s}") Duration readTimeout) {
+        var base = idp.internalUrl() != null && !idp.internalUrl().isBlank() ? idp.internalUrl() : idp.issuer();
+        return IdpAccountClient.create(builder.getIfAvailable(RestClient::builder), base, idp.clientId(),
+                idp.clientSecret(), connectTimeout, readTimeout);
     }
 
     @Bean
@@ -164,7 +179,7 @@ public class PortalIdentityAutoConfiguration {
             OAuth2UserService<OidcUserRequest, OidcUser> userService, AuthenticationSuccessHandler loginSuccess,
             LogoutSuccessHandler logoutSuccess, PortalProperties portal, ClientRegistrationRepository registrations,
             ObjectProvider<FindByIndexNameSessionRepository<?>> sessionRepository,
-            ObjectProvider<AccountErasure> accountErasure,
+            ObjectProvider<AccountErasure> accountErasure, IdpAccountClient idpAccountClient, JsonMapper json,
             ObjectProvider<PortalSecurityCustomizer> customizerBeans) throws Exception {
         var customizers = customizerBeans.orderedStream().toList();
         var publicGet = new ArrayList<>(portal.security().publicGet());
@@ -191,7 +206,8 @@ public class PortalIdentityAutoConfiguration {
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers("/oauth2/authorization/**", "/api/v1/auth/oidc/**").permitAll();
                     auth.requestMatchers(HttpMethod.POST, PortalPaths.LOGOUT).permitAll();
-                    auth.requestMatchers(HttpMethod.GET, PortalPaths.ACCOUNT_DELETE).permitAll();
+                    // not loosened: POST needs a signed-in user (401 otherwise) and, before that, the CSRF check
+                    auth.requestMatchers(HttpMethod.POST, PortalPaths.ACCOUNT_DELETE).authenticated();
                     if (!publicGet.isEmpty()) {
                         auth.requestMatchers(HttpMethod.GET, publicGet.toArray(String[]::new)).permitAll();
                     }
@@ -229,9 +245,8 @@ public class PortalIdentityAutoConfiguration {
                         .deleteCookies("SESSION")
                         .logoutSuccessHandler(logoutSuccess))
                 .cors(Customizer.withDefaults());
-        // The account deletion hand-over: a plain 302 to the IdP, no session needed.
-        http.addFilterBefore(new AccountDeleteRedirectFilter(registrations.findByRegistrationId("idp")
-                .getProviderDetails().getIssuerUri()), CsrfFilter.class);
+        // The deletion itself: after the CSRF check and the authorization, so only a signed-in user with a token gets in.
+        http.addFilterAfter(new AccountDeleteFilter(idpAccountClient, json), AuthorizationFilter.class);
         // Back-channel logout: a filter, not a bean (a Filter bean would also be registered with the servlet container);
         // before the CSRF check because the IdP's server posts it, signed by the token. Needs a session store that can
         // look sessions up by principal name (the JDBC store can).
