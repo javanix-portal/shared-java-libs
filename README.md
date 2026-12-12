@@ -10,12 +10,12 @@ Maven coordinates `com.javanix.portal:<library>`, Gradle project and folder `<li
 
 | Library | Contains | Tests |
 |---|---|---|
-| `identity` | OIDC client login and the session security of an app: `IdpProperties` (`portal.auth.idp.*`), `PortalProperties` (`portal.*`), the security filter chains (CSRF double-submit, `SESSION` cookie, content security policy, `Referrer-Policy`, the management chain), the sign-in and sign-out handlers, `UserPrincipal`, `ManagementPortGuard`, the security problems (401, 403, `csrf`) | 113 |
+| `identity` | OIDC client login and the session security of an app: `IdpProperties` (`portal.auth.idp.*`), `PortalProperties` (`portal.*`), the security filter chains (CSRF double-submit, `SESSION` cookie, content security policy, `Referrer-Policy`, the management chain), the sign-in and sign-out handlers, `UserPrincipal`, `ManagementPortGuard`, the security problems (401, 403, `csrf`), back-channel logout with the optional `AccountErasure` SPI, the `GET /account/delete` hand-over to the IdP | 136 |
 | `web` | `Problems` and the exceptions every API maps to a stable `code`, the problem advice, `RequestSizeLimitFilter` (413), the SPA static resources, the `Clock`, and the platform defaults (probes and Prometheus, graceful shutdown, forwarded headers, a 30-day session) | 17 |
 | `testkit` | for test scope: `OidcStub` (a stand-in for the portal IdP), `TestPostgres` (PostgreSQL 17 like the platform, overridable), `PortalTestInfra` and `@PortalIntegrationTest`, the `Api` MockMvc DSL, `Parallel`, `PortalArchitectureRules` (the common ArchUnit rules) | 28 |
 
 Not here yet (step 2, after the schema is frozen): the user and credential entities, `AccountService`, the `/me` and
-account controllers, the Flyway tables. The app provides them behind one SPI, `PortalAccounts`.
+account controllers, the Flyway tables. The app provides them behind one SPI, `PortalAccounts`; one more, optional SPI, `AccountErasure`, lets it erase a user's data when the user deletes the account at the IdP (see `docs/wiring-an-app.md`).
 
 The libraries are independent: none depends on another, so a tag publishes one of them. Every Spring dependency is
 `compileOnly`: the published POM has no dependencies, the app brings its own Spring Boot and the autoconfiguration backs

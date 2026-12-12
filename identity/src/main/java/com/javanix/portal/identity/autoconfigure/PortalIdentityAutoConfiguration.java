@@ -1,5 +1,6 @@
 package com.javanix.portal.identity.autoconfigure;
 
+import com.javanix.portal.identity.AccountErasure;
 import com.javanix.portal.identity.IdpProperties;
 import com.javanix.portal.identity.PortalAccounts;
 import com.javanix.portal.identity.PortalPaths;
@@ -163,6 +164,7 @@ public class PortalIdentityAutoConfiguration {
             OAuth2UserService<OidcUserRequest, OidcUser> userService, AuthenticationSuccessHandler loginSuccess,
             LogoutSuccessHandler logoutSuccess, PortalProperties portal, ClientRegistrationRepository registrations,
             ObjectProvider<FindByIndexNameSessionRepository<?>> sessionRepository,
+            ObjectProvider<AccountErasure> accountErasure,
             ObjectProvider<PortalSecurityCustomizer> customizerBeans) throws Exception {
         var customizers = customizerBeans.orderedStream().toList();
         var publicGet = new ArrayList<>(portal.security().publicGet());
@@ -189,6 +191,7 @@ public class PortalIdentityAutoConfiguration {
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers("/oauth2/authorization/**", "/api/v1/auth/oidc/**").permitAll();
                     auth.requestMatchers(HttpMethod.POST, PortalPaths.LOGOUT).permitAll();
+                    auth.requestMatchers(HttpMethod.GET, PortalPaths.ACCOUNT_DELETE).permitAll();
                     if (!publicGet.isEmpty()) {
                         auth.requestMatchers(HttpMethod.GET, publicGet.toArray(String[]::new)).permitAll();
                     }
@@ -226,6 +229,9 @@ public class PortalIdentityAutoConfiguration {
                         .deleteCookies("SESSION")
                         .logoutSuccessHandler(logoutSuccess))
                 .cors(Customizer.withDefaults());
+        // The account deletion hand-over: a plain 302 to the IdP, no session needed.
+        http.addFilterBefore(new AccountDeleteRedirectFilter(registrations.findByRegistrationId("idp")
+                .getProviderDetails().getIssuerUri()), CsrfFilter.class);
         // Back-channel logout: a filter, not a bean (a Filter bean would also be registered with the servlet container);
         // before the CSRF check because the IdP's server posts it, signed by the token. Needs a session store that can
         // look sessions up by principal name (the JDBC store can).
@@ -236,7 +242,12 @@ public class PortalIdentityAutoConfiguration {
                     .jwsAlgorithm(SignatureAlgorithm.RS256)
                     .jwtProcessorCustomizer(BackchannelLogoutFilter::acceptLogoutTokenType).build();
             decoder.setJwtValidator(BackchannelLogoutFilter.validator(registration.getProviderDetails().getIssuerUri()));
-            http.addFilterBefore(new BackchannelLogoutFilter(decoder, registration.getClientId(), indexed), CsrfFilter.class);
+            var erasure = accountErasure.getIfAvailable();
+            if (erasure == null) {
+                log.info("No AccountErasure bean: account-deleted events from the IdP are acknowledged without erasing data");
+            }
+            http.addFilterBefore(new BackchannelLogoutFilter(decoder, registration.getClientId(), indexed, erasure),
+                    CsrfFilter.class);
         } else {
             log.warn("No session store with a principal-name index: back-channel logout is off");
         }

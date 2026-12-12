@@ -3,10 +3,13 @@ package com.javanix.portal.identity.autoconfigure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.javanix.portal.identity.AccountErasure;
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -37,13 +40,16 @@ class BackchannelLogoutFilterTests {
 
     @SuppressWarnings("unchecked")
     final FindByIndexNameSessionRepository<Session> sessions = mock(FindByIndexNameSessionRepository.class);
+    final AccountErasure erasure = mock(AccountErasure.class);
     final BackchannelLogoutFilter filter;
+    final BackchannelLogoutFilter filterWithoutErasure;
 
     BackchannelLogoutFilterTests() throws Exception {
         var decoder = NimbusJwtDecoder.withPublicKey(key.toRSAPublicKey())
                 .jwtProcessorCustomizer(BackchannelLogoutFilter::acceptLogoutTokenType).build();
         decoder.setJwtValidator(BackchannelLogoutFilter.validator(ISSUER));
-        filter = new BackchannelLogoutFilter(decoder, CLIENT, sessions);
+        filter = new BackchannelLogoutFilter(decoder, CLIENT, sessions, erasure);
+        filterWithoutErasure = new BackchannelLogoutFilter(decoder, CLIENT, sessions);
     }
 
     @BeforeAll
@@ -64,7 +70,18 @@ class BackchannelLogoutFilterTests {
         return jwt.serialize();
     }
 
+    static String deletedToken(RSAKey signWith, Consumer<JWTClaimsSet.Builder> tweak) throws Exception {
+        return token(signWith, c -> {
+            c.claim("events", Map.of(BackchannelLogoutFilter.EVENT, Map.of(), BackchannelLogoutFilter.ACCOUNT_DELETED_EVENT, Map.of()));
+            tweak.accept(c);
+        });
+    }
+
     MockHttpServletResponse post(String logoutToken) throws Exception {
+        return post(filter, logoutToken);
+    }
+
+    MockHttpServletResponse post(BackchannelLogoutFilter filter, String logoutToken) throws Exception {
         var request = new MockHttpServletRequest("POST", "/api/v1/auth/oidc/backchannel-logout");
         if (logoutToken != null) {
             request.setParameter("logout_token", logoutToken);
@@ -125,5 +142,87 @@ class BackchannelLogoutFilterTests {
         assertThat(IdTokenSubject.of(idToken)).isEqualTo("abc-123");
         assertThat(IdTokenSubject.of("garbage")).isNull();
         assertThat(IdTokenSubject.of(null)).isNull();
+    }
+
+    @Test
+    void anAccountDeletedTokenEndsTheSessionsThenErasesOnce() throws Exception {
+        when(sessions.findByPrincipalName("sub-1")).thenReturn(Map.of("s1", mock(Session.class)));
+
+        var response = post(deletedToken(key, c -> { }));
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        verify(sessions).deleteById("s1");
+        verify(erasure, times(1)).erase("sub-1");
+    }
+
+    @Test
+    void aRetryErasesAgainAndStillSucceeds() throws Exception {
+        when(sessions.findByPrincipalName("sub-1")).thenReturn(Map.of());
+
+        assertThat(post(deletedToken(key, c -> { })).getStatus()).isEqualTo(200);
+        assertThat(post(deletedToken(key, c -> { })).getStatus()).isEqualTo(200);
+
+        verify(erasure, times(2)).erase("sub-1");
+    }
+
+    @Test
+    void aFailingErasureAnswers500SoTheIdpRetries() throws Exception {
+        when(sessions.findByPrincipalName("sub-1")).thenReturn(Map.of());
+        doThrow(new IllegalStateException("db down: user sub-1")).when(erasure).erase("sub-1");
+
+        var response = post(deletedToken(key, c -> { }));
+
+        assertThat(response.getStatus()).isEqualTo(500);
+        assertThat(response.getContentAsString()).isEqualTo("{\"error\":\"erasure_failed\"}");
+        assertThat(response.getContentAsString()).doesNotContain("sub-1");
+    }
+
+    @Test
+    void aFailureIsFollowedByASuccessOnTheNextDelivery() throws Exception {
+        when(sessions.findByPrincipalName("sub-1")).thenReturn(Map.of());
+        doThrow(new IllegalStateException()).doNothing().when(erasure).erase("sub-1");
+
+        assertThat(post(deletedToken(key, c -> { })).getStatus()).isEqualTo(500);
+        assertThat(post(deletedToken(key, c -> { })).getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void anInvalidAccountDeletedTokenNeverErases() throws Exception {
+        var bad = new String[] {
+                deletedToken(foreignKey, c -> { }),                      // wrong signature
+                deletedToken(key, c -> c.issuer("https://evil.example.com")),
+                deletedToken(key, c -> c.audience("skills")),
+                deletedToken(key, c -> c.claim("nonce", "n")),
+                deletedToken(key, c -> c.subject(null)),
+                deletedToken(key, c -> c.expirationTime(new Date(System.currentTimeMillis() - 600_000)))};
+        for (var t : bad) {
+            assertThat(post(t).getStatus()).as("token %s", t).isEqualTo(400);
+        }
+        verify(erasure, never()).erase(anyString());
+    }
+
+    @Test
+    void aTokenWithOnlyTheAccountDeletedEventIsNotALogoutToken() throws Exception {
+        var t = token(key, c -> c.claim("events", Map.of(BackchannelLogoutFilter.ACCOUNT_DELETED_EVENT, Map.of())));
+        assertThat(post(t).getStatus()).isEqualTo(400);
+        verify(erasure, never()).erase(anyString());
+    }
+
+    @Test
+    void aPlainLogoutTokenNeverErases() throws Exception {
+        when(sessions.findByPrincipalName("sub-1")).thenReturn(Map.of());
+        assertThat(post(token(key, c -> { })).getStatus()).isEqualTo(200);
+        verify(erasure, never()).erase(anyString());
+    }
+
+    @Test
+    void withoutAnErasureBeanTheEventIsAcknowledgedAndSessionsEnd() throws Exception {
+        when(sessions.findByPrincipalName("sub-1")).thenReturn(Map.of("s1", mock(Session.class)));
+
+        var response = post(filterWithoutErasure, deletedToken(key, c -> { }));
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        verify(sessions).deleteById("s1");
+        verify(erasure, never()).erase(anyString());
     }
 }

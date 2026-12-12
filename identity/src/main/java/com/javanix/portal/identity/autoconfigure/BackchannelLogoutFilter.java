@@ -1,5 +1,6 @@
 package com.javanix.portal.identity.autoconfigure;
 
+import com.javanix.portal.identity.AccountErasure;
 import com.javanix.portal.identity.PortalPaths;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -38,10 +39,16 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * the back-channel logout event, a {@code sub} and a {@code jti}, and must not carry a {@code nonce} (that would be an ID
  * token). Sessions are found by the principal-name index, which the sign-in fills with the IdP subject. Ending sessions is
  * idempotent: a subject without sessions is a success.
+ * <p>
+ * A token that also carries {@link #ACCOUNT_DELETED_EVENT} means the user deleted the account at the IdP: after the
+ * sessions are ended the optional {@link AccountErasure} runs, and the answer is 200 only when it returned. If it throws
+ * the answer is 500 and the IdP retries; without an {@code AccountErasure} the event is acknowledged and nothing is erased.
  */
 public class BackchannelLogoutFilter extends OncePerRequestFilter {
 
     static final String EVENT = "http://schemas.openid.net/event/backchannel-logout";
+    /** Sent by the portal IdP in addition to {@link #EVENT} when the user deleted the account. */
+    static final String ACCOUNT_DELETED_EVENT = "urn:javanix-portal:event:account-deleted";
     private static final Logger log = LoggerFactory.getLogger(BackchannelLogoutFilter.class);
 
     /** The type header the spec recommends for a logout token; Spring's decoder accepts only {@code JWT} unless told. */
@@ -58,11 +65,19 @@ public class BackchannelLogoutFilter extends OncePerRequestFilter {
     private final JwtDecoder decoder;
     private final String clientId;
     private final FindByIndexNameSessionRepository<?> sessions;
+    private final AccountErasure erasure;
 
     public BackchannelLogoutFilter(JwtDecoder decoder, String clientId, FindByIndexNameSessionRepository<?> sessions) {
+        this(decoder, clientId, sessions, null);
+    }
+
+    /** @param erasure runs on the account-deleted event; null acknowledges the event without erasing */
+    public BackchannelLogoutFilter(JwtDecoder decoder, String clientId, FindByIndexNameSessionRepository<?> sessions,
+            AccountErasure erasure) {
         this.decoder = decoder;
         this.clientId = clientId;
         this.sessions = sessions;
+        this.erasure = erasure;
     }
 
     @Override
@@ -74,19 +89,41 @@ public class BackchannelLogoutFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
-        var subject = verifiedSubject(request.getParameter("logout_token"));
-        if (subject == null) {
+        var verified = verified(request.getParameter("logout_token"));
+        if (verified == null) {
             reply(response, HttpServletResponse.SC_BAD_REQUEST, "invalid_request");
             return;
         }
-        var ids = sessions.findByPrincipalName(subject).keySet();
+        var ids = sessions.findByPrincipalName(verified.subject()).keySet();
         ids.forEach(sessions::deleteById);
         log.info("Back-channel logout: {} session(s) ended", ids.size());
+        if (verified.accountDeleted() && erasure != null) {
+            try {
+                erasure.erase(verified.subject());
+            } catch (RuntimeException e) {
+                // the class only: a message could carry the subject or user data; the IdP retries on 5xx
+                log.error("Account erasure failed ({}); the IdP will retry", e.getClass().getSimpleName());
+                reply(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "erasure_failed");
+                return;
+            }
+            log.info("Account erasure done");
+        } else if (verified.accountDeleted()) {
+            log.info("Account-deleted event acknowledged without erasure (no AccountErasure bean)");
+        }
         response.setStatus(HttpServletResponse.SC_OK);
+    }
+
+    /** A valid logout token: its subject and whether it also carries the account-deleted event. */
+    record Verified(String subject, boolean accountDeleted) {
     }
 
     /** The {@code sub} of a valid logout token, else null. Reasons are not reported to the caller. */
     String verifiedSubject(String token) {
+        var verified = verified(token);
+        return verified == null ? null : verified.subject();
+    }
+
+    Verified verified(String token) {
         if (token == null || token.isBlank()) {
             return null;
         }
@@ -97,7 +134,8 @@ public class BackchannelLogoutFilter extends OncePerRequestFilter {
                 log.warn("Back-channel logout rejected: {}", problem);
                 return null;
             }
-            return jwt.getSubject();
+            return new Verified(jwt.getSubject(), jwt.getClaim("events") instanceof Map<?, ?> events
+                    && events.containsKey(ACCOUNT_DELETED_EVENT));
         } catch (JwtException e) {
             // the validators' own descriptions name the failed rule ("The iss claim is not valid"), never a value
             log.warn("Back-channel logout rejected: {}", e instanceof JwtValidationException v

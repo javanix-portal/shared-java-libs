@@ -19,6 +19,7 @@ class SecurityRulesTests {
 
     @Autowired Api api;
     @Autowired MapSessionRepository sessions;
+    @Autowired IdpProperties idp;
 
     @ParameterizedTest
     @CsvSource({"GET,/api/v1/me", "DELETE,/api/v1/me", "PATCH,/api/v1/settings", "GET,/api/v1/other"})
@@ -72,5 +73,26 @@ class SecurityRulesTests {
     void theSpaShellIsReadableWithoutASession() {
         // GET on anything outside /api is permitted: the SPA decides what to render when /me is 401
         assertThat(api.get("/some/route").raw().getStatus()).isNotIn(401, 403);
+    }
+
+    @Test
+    void accountDeleteRedirectsToTheIdpWithoutASessionAndStartsNone() {
+        var res = api.noCsrf().get("/account/delete").expect(302);
+
+        assertThat(res.header("Location")).isEqualTo(idp.issuer() + "/account/delete");
+        assertThat(res.cookie("SESSION")).as("no session is created").isNull();
+    }
+
+    @Test
+    void accountDeleteRedirectsASignedInUserTooAndOnlyForGet() {
+        var user = Sessions.signedIn(sessions, UUID.randomUUID());
+        api.withCookie(user).get("/account/delete").expect(302);
+
+        var post = api.noCsrf().send(HttpMethod.POST, "/account/delete", "{}");
+        assertThat(post.raw().getStatus()).isBetween(400, 499);
+        assertThat(post.header("Location")).isNull();
+        var put = api.noCsrf().send(HttpMethod.PUT, "/account/delete", "{}");
+        assertThat(put.raw().getStatus()).isBetween(400, 499);
+        assertThat(put.header("Location")).isNull();
     }
 }
