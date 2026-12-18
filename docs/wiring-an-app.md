@@ -1,55 +1,92 @@
-# Wiring an app to the libraries (recipe proved on service-skills, 2026-12-04)
+# Application integration
 
-The pilot was `service-skills` (change `shared-libraries` in its `docs/openspec/changes/`). In order:
+Dependency repository/coordinates and release-maintained version examples: [README](../README.md#use).
+Each app pins identity/web/testkit independently in its own version catalog. Spring dependencies are supplied by the app's Boot BOM.
 
-1. **Gradle.** In `backend/gradle/libs.versions.toml` pin the three versions exactly (`identity`, `-web`, `-testkit`) and the libraries; in `build.gradle.kts` add the repository
-   `maven { url = uri("https://javanix-portal.github.io/shared-java-libs/maven"); content { includeGroup("com.javanix.portal") } }`,
-   `implementation(libs.javanix.common.identity)`, `implementation(libs.javanix.common.web)` and `testImplementation(libs.javanix.common.testkit)`. The app keeps its own Spring starters (the libraries declare Spring `compileOnly`).
-2. **Delete the copies** the libraries own: the security package (properties, security configuration, handlers, principal, management-port guard), the user service and success handler, the identity exceptions and `ExternalProfile`, the identity problem advice, and in `common` the exceptions, `Problems`, `ProblemAdvice`, `Violation`, `ApiMapping`, the request size filter, the SPA resources config and the clock bean. Imports become `com.javanix.portal.identity.*` and `com.javanix.portal.web.*`.
-3. **The one SPI.** Make the account service implement `com.javanix.portal.identity.PortalAccounts` (`UUID loginOrCreate(ExternalProfile, String signUpLocale)`); keep its `@Retryable` and `@Transactional`. `CurrentUserProvider` reads `com.javanix.portal.identity.UserPrincipal`. Nothing else of the app changes.
+The app supplies Spring MVC, Security, OAuth2 client, Actuator, Validation and its session store (JDBC in portal apps).
+Implement PortalAccounts through the app's AccountService; optional AccountErasure removes app-owned data on the IdP notice.
+Account entities, controllers, schema and export contributors remain app-owned.
 
-   **Optional SPI: `AccountErasure`** (`void erase(String sub)`). Provide one bean to take part in account deletion: when the user deletes the account at the IdP (`<issuer>/account/delete`), the IdP posts a logout token with the extra event `urn:javanix-portal:event:account-deleted` to the back-channel logout endpoint. The library ends the sessions of that `sub`, then calls `erase(sub)` and answers 200 only after it returned; an exception gives 500 and the IdP retries every 5 minutes for up to 30 days. So `erase` must be idempotent (unknown or already erased `sub` is a success), erase every user-owned row and own its transaction; the `sub` is the credential's `external_id`. Without the bean the event is acknowledged (200) and the data stays; startup logs that at INFO. Needs the same session store with a principal-name index as back-channel logout. Design: `service-idp/docs/account-deletion.md`.
+## Configuration and extension points
 
-   **Deleting the account (`POST /account/delete`).** For a signed-in user the library serves `POST /account/delete` (`PortalPaths.ACCOUNT_DELETE`, same origin). It is an ordinary authenticated API path: the app's CSRF rule applies (the SPA sends `X-XSRF-TOKEN` as for every other POST; missing gives 403 `csrf`) and anonymous gets 401. The library takes the ID token from the session's `UserPrincipal` and calls the IdP server to server: `POST <portal.auth.idp.internal-url, else issuer>/account/erase` with HTTP Basic (client id and secret of the `idp` registration, each form-encoded first, RFC 6749 section 2.3.1) and the form body `id_token_hint=<token>`. The token never appears in a URL. The IdP answers 200 `{"redirect": <url or null>}` (the target after the deletion is the IdP's; the app configures nothing) and the app answers its caller **200 `application/json`, `Cache-Control: no-store`, the same `{"redirect": ...}`**; the SPA navigates there. If the IdP answers 4xx or 5xx, times out, or is unreachable, the answer is **502 `{"error":"idp_unreachable"}`** and nothing changes (session and data stay, the user can retry); a session without an ID token (signed in before the token was kept) gets 409 `{"error":"id_token_missing"}` and must sign out and in again, then retry. Timeouts: `portal.auth.idp.connect-timeout` (default `5s`) and `portal.auth.idp.read-timeout` (default `10s`). The token, the secret and the IdP's answer are never logged (a failure logs the exception class and the HTTP status only). The call is the `IdpAccountClient` bean (`@ConditionalOnMissingBean`); a test replaces it with one built on a `RestClient` bound to `MockRestServiceServer`.
 
-   The library does **not** end the app's session and the app erases nothing in this call: once the IdP deleted the account, its back-channel account-deleted notice ends the sessions of the `sub` and calls `AccountErasure`, the single place that erases the app's data.
-4. **Properties.** `<app>.auth.idp.*` becomes `portal.auth.idp.*`, `<app>.portal.apps-url` becomes `portal.apps-url`, `<app>.limits.max-body-bytes` becomes `portal.limits.max-body-bytes`; what differed per app is `portal.security.public-get` and `portal.security.csp.<directive>` (or a `PortalSecurityCustomizer` bean). The platform defaults (probes, Prometheus, graceful shutdown, forwarded headers, problem details, 30-day session) come from the library's lowest-precedence property source: remove them from `application.yaml`. Keep `spring.application.name` and the `build-info` import (the metric tags use them).
-5. **Chart.** In the ConfigMap template render `portal:` with `auth.idp.*` and `apps-url` instead of the app's key; in the workload `portal-lib.springAppVolumes` gets `"prefix" "portal"` (the secret file is `portal.auth.idp.client-secret`); `image-smoke.sh` and the local `.env.example` use `PORTAL_AUTH_IDP_*`. No `portal-lib` change or release is needed: the prefix is already a parameter.
-6. **Tests.** Delete the tests of the deleted classes (their twins are in the libraries). The app's `@IntegrationTest` becomes `@PortalIntegrationTest` plus `@Import(<the app's TestInfra>)`, and `TestInfra` keeps only the app's fixtures (the test users); the test user type implements `Api.SessionCarrier` (a public `cookie()`). A test that starts its own context imports `PortalTestInfra` and `TestPostgres`. `ArchitectureTests` calls `PortalArchitectureRules`.
-7. **Verify**: `./gradlew test`; `./gradlew bootJar` (runs `processAot`); `docker build` (the libraries come from the public URL, no credentials); the app's `image-smoke.sh`; then compare the observable behaviour of the image with the old one (the policy header byte for byte, cookies, problem codes, the logout JSON, the 413).
+What differs per app is said in properties (`portal.security.*`) or by a `PortalSecurityCustomizer` bean, never by a copy
+of the security configuration. Properties can be set from the environment (`PORTAL_SECURITY_PUBLIC_GET`, ...).
 
-8. **Dependency updates.** Add the app to `internal-ci/config/consumers.json` (the `file` is its `libs.versions.toml`, for identity, web and testkit): after each release of a library the release workflow opens a pull request in it (`internal-ci/docs/dependencies.md`). In the app's `.github/dependabot.yml` the gradle entry needs the `portal-libs` registry (the Pages Maven repository with throw-away credentials from the organization Dependabot secret `PORTAL_LIBS_PASSWORD`; without it Dependabot fails the whole gradle update) and `ignore: com.javanix.portal:*`. Copy both from `service-skills/.github/dependabot.yml`.
+| Property | Meaning |
+|---|---|
+| `portal.apps-url` | public URL of the portal `apps.json`; its origin is added to `img-src` and `connect-src`, and its sibling hosts (`https://*.<parent domain>`, e.g. `apps.example.com` gives `https://*.example.com`; `*.localhost` locally; none for an IP or a bare two-label host) to `img-src`, so the switcher shows the apps' `/icon.svg` |
+| `portal.security.public-get` | request patterns anyone may GET without a session |
+| `portal.security.csp.<directive>` | sources added to a CSP directive, or a new directive |
+| `portal.security.avatar-host` | the one third-party image host (the IdP's picture claim) |
+| `portal.security.sign-up-locales` | the locales an account can start with, the first is the default |
+| `portal.security.enabled` | `false` switches the whole security autoconfiguration off |
+| `portal.limits.max-body-bytes` | the largest request body (413) |
+| `portal.web.spa.enabled` | the SPA static resources and index fallback |
 
-Gotchas found:
+`PortalSecurityCustomizer` (a bean, ordered with `@Order`) has three defaults-empty methods: `publicGet(Collection<String>)`,
+`contentSecurityPolicy(ContentSecurityPolicy)` (the full builder: `add`, `set`, `remove`) and `customize(HttpSecurity)`
+(the last word, before the chain is built). App-specific problems stay in the app as their own `@RestControllerAdvice`
+(rwx: `GoneException`, `DuplicateException`); the shared advice maps `InvalidRequestException`, `NotFoundException`,
+`LimitReachedException`, `PayloadTooLargeException`, `RuleViolationException` (status and code), the Bean Validation
+failures and, when JPA is on the classpath, a query timeout (503 `timeout`). To override a shared mapping give the app
+advice `@Order(Ordered.HIGHEST_PRECEDENCE)` (the shared one is at `HIGHEST_PRECEDENCE + 10`).
 
-- Boot applies `server.servlet.session.cookie.*` only through an embedded server, so the library sets the cookie explicitly; do not set those properties in the app.
-- (Fixed in 0.1.1: the startup failure now explains the missing properties and what to import.) A test class that built its context from the old `TestInfra` alone (for example a management-port test with a real server) now needs `PortalTestInfra` as well, or the IdP properties are missing and the context fails with a bind error.
-- The serialized session principal is a new class (`com.javanix.portal.identity.UserPrincipal`): sessions written by the earlier build are unreadable. Harmless before the first deploy.
+The content security policy the libraries produce: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+img-src 'self' data: <avatar host> <apps.json origin> <sibling hosts wildcard>; font-src 'self' data:; connect-src 'self' <apps.json origin>;
+object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, then the additions. The order of
+sources inside a directive can differ from an app's current string (pinmap: `blob:` came before the avatar host); an app
+test that compares the whole string changes when the app is wired.
 
-### pinmap (wired 2026-12-04, the second app, libraries 0.1.1)
 
-The recipe above worked unchanged; what differed from `skills` (all of it is configuration or app code, nothing was patched around in a library):
+## Tests
 
-- **Public GET paths**: `portal.security.public-get: /api/v1/info, /api/v1/geo/**, /api/v1/shared/*` (the map needs the city data without a session, a shared project is read by its token). `skills` has `/api/v1/info` only.
-- **CSP for MapLibre**: `portal.security.csp.img-src: "blob:"`, `worker-src: "'self', blob:"`, `child-src: "'self', blob:"`. In YAML a value that ends in a colon (`blob:`) must be quoted, or the whole `application.yaml` fails to parse. The library puts the additions after its own sources, so the order inside `img-src` and the position of `worker-src` and `child-src` changed against the old hand-written policy: a test that compares the whole string must compare the directives as sets (pin-map's `PlatformTests` does).
-- **No extra advice class**: pin-map's own `RuleViolationException`, the 503 `timeout` of the public queries, `limit_reached` and the validation handlers are all in `web`; its limits (`pinmap.limits.max-projects`, `max-pins`, `max-connections`) stay in the app and only the body size moved to `portal.limits.max-body-bytes`. The app keeps its create-under-a-race helper (`ConflictRetry`) and a per-request cache in `CurrentUserProvider`.
-- **Tests**: 324 to 279 (the 45 that moved to the libraries: the properties, the logged OAuth code, the management-port guard, the sign-up locale, the size filter, the problem advice). `ManagementPortTests` starts its own context and needs `@Import({PortalTestInfra.class, TestPostgres.class})`, otherwise the IdP properties are missing. The two frozen ArchUnit stores are empty; their keys changed with the library's fixed rule descriptions, so the old empty store files were deleted and ArchUnit created new ones.
-- **A frontend that sits on a map** needs no change for the libraries, but its `worker-src` and `blob:` directives must be listed, as above.
-- **Chart**: `configmap.yaml` renders `portal:` (`auth.idp.*`, `apps-url`) instead of `pinmap:`, `workload.yaml` passes `"prefix" "portal"`, `image-smoke.sh` uses `PORTAL_AUTH_IDP_*`, and `chart-checks.sh` asserts the secret file `portal.auth.idp.client-secret` and that no `pinmap.auth`, `pinmap.portal` or `PINMAP_` key is rendered. The `pinmap-oidc` Secret and the IdP client are unchanged.
-- **Deploying over a running install**: the schema does not change, so users and projects survive; sessions written by the earlier build are unreadable (a new principal class) and the user signs in once more.
 
-### rwx (wired 2026-12-04, the third app, libraries 0.1.1, after its raise to Spring Boot 4.2 and Modulith 2.2)
+`@PortalIntegrationTest` is a full-stack test on a real PostgreSQL, the OIDC stub and MockMvc, with one cached Spring
+context for all test classes. It brings `PortalTestInfra` (the stub, the `portal.auth.idp.*` properties pointing at it and
+the `Api` bean) and `TestPostgres`. What the app adds is its own test users: a type that implements
+`Api.SessionCarrier` (`Cookie cookie()`, the SESSION cookie of a signed-in user, created through the app's own fixtures).
 
-The recipe worked unchanged; what differed (all of it configuration or app code, nothing patched around in a library):
+```java
+@Target(TYPE) @Retention(RUNTIME)
+@PortalIntegrationTest
+@Import(TestInfra.class)          // the app's TestUsers (creates and signs in users) and the like
+public @interface IntegrationTest { }
 
-- **Content security policy for a service worker**: `portal.security.csp.img-src` and `connect-src` carry the four cover hosts (`https://covers.openlibrary.org`, `https://archive.org`, `https://*.archive.org`, `https://image.tmdb.org`), `worker-src` and `manifest-src` are `'self'`. The covers must be in `connect-src` too: the service worker caches them with `fetch()`, which Chromium checks against `connect-src` (every redirect hop as well), not against `img-src` (found in a browser: with `connect-src 'self'` the cached covers failed with "Failed to fetch"). The avatar host stays in `img-src` only. No `portal.security.public-get`: nothing is readable without a session and rwx has no `/api/v1/info`.
-- **Extra advice**: `GoneException` (410 `gone`) and `DuplicateException` (409 `duplicate` with `existingId`) stay in an app-level `@RestControllerAdvice` (`AppProblemAdvice`, no order needed); `withSource` is in the library's `Problems` already. The one validation problem only rwx has (`sourceUrl` not recognized) is a small helper in the app.
-- **Entity layer stays**: users, credentials, `AccountService` (implements `PortalAccounts`), `UserLock` and the `CurrentUserProvider` interface with its security-context implementation, which moved from `identity.security` to `identity.internal` (the package would have held one file). Step 2 of the shared code is where these may move.
-- **Limits**: `rwx.limits.*` keeps the four per-user bounds; the body bound is `portal.limits.max-body-bytes`.
-- **Platform defaults** now come from the library's environment post-processor; rwx keeps `management.endpoints.web.exposure.include: health,info,prometheus` (the library's default is `health,prometheus`; `info` is on the management port only).
-- **Tests**: 690 to 641. The removed tests are the ones that moved to the libraries (the properties, the logged OAuth code, the management-port guard, the sign-up locale, the size filter, the cookie lifetime, the generic problem advice); `ProblemAdviceTests` became `AppProblemAdviceTests` (gone and duplicate). A test that brings its own context (`ManagementPortTests`, `ManifestServingTests`, `LimitsTests`, `SchemaIsolationTests`) imports `PortalTestInfra` and the app's `TestInfra` itself. rwx's `postItem` request helper is `Items.post(api, ...)` in the app's test kit; `TestUser` implements `Api.SessionCarrier`.
-- **The frozen ArchUnit store** (two rules with violations, not empty) was regenerated once: the new keys hold the same violations as before minus one that moved to the library (`NotAuthenticatedException`). Compare the files before and after when you do this in another app.
-- **Image smoke**: the shared `scripts/ci/image-smoke.sh` needs two things for rwx that it does not have: extra environment variables (`RWX_DATASOURCE_CONTACT` is required, or startup fails) and a way to skip or change the `GET /api/v1/info` check (rwx answers 401 there). A copy with both changed passes on the image. Until the script takes `SMOKE_EXTRA_ENV` and `SMOKE_INFO_PATH`, rwx's CI caller keeps `smoke: false`.
-- **Chart**: `configmap.yaml` renders `portal:` (`auth.idp.*`, `apps-url`) and `rwx:` (`datasource.contact`), `workload.yaml` passes `"prefix" "portal"`, `deploy/local/.env.example` uses `PORTAL_AUTH_IDP_*` (an existing local `.env` must be renamed by hand), and `chart-checks.sh` asserts the secret file `portal.auth.idp.client-secret`.
-- **Behaviour compared** between the image before and after (headers with the CSP as a set of directives, the 401, 404 and 413 bodies, the cookies, the login redirect, the actuator on both ports with the `info` exposure, the metric tags): identical. Idle RSS 309 to 312 MB, image 147 MB both.
+@IntegrationTest
+class SettingsTests {
+    @Autowired Api api;
+    @Autowired TestUsers users;
 
+    @Test void anonymousIsRejected() { api.get("/api/v1/settings").expectProblem(401, "unauthorized"); }
+    @Test void aUserReadsHisSettings() { api.as(users.newUser()).get("/api/v1/settings").expect(200); }
+}
+```
+
+- **A test with a real server** (`webEnvironment = RANDOM_PORT`) that does not use the annotation must import both
+  `PortalTestInfra` and `TestPostgres` itself. Without them `portal.auth.idp.*` is missing and the context fails at startup
+  with an explanation of what to set (the failure analyzer of `identity`).
+- **PostgreSQL image.** `postgres:17-alpine`, the major of the platform. To test against another one set the system property
+  `portal.testkit.postgres-image` (in Gradle: `systemProperty("portal.testkit.postgres-image", "postgres:18-alpine")` in the
+  `test` task) or the environment variable `PORTAL_TESTKIT_POSTGRES_IMAGE`; the property wins, a blank value is ignored.
+- `Api.as(user)` fails at once, with a message, when the user's `cookie()` is `null` (a user that was not created through the
+  app's fixtures).
+- Do not add per-class `@MockBean` or properties to a class that uses the shared context: it creates another context.
+- **ArchUnit is the app's dependency.** The testkit declares it `compileOnly`, so an app that calls `PortalArchitectureRules`
+  has `testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")` itself (every portal app already does for its
+  `ArchitectureTests`); the same holds for the Spring test starters and `spring-boot-testcontainers`.
+
+### The ArchUnit rules and frozen stores
+
+`PortalArchitectureRules` rules have **fixed descriptions** (`portal: no native queries (...)` and so on), because ArchUnit's
+`FreezingArchRule` keys its store on the description of the rule. A description rendered from the predicates changes with the
+ArchUnit version and with how a class name is written (an early copy of the rules stored `org.mapstruct.Mapper` where a
+later one rendered `@Mapper`), and the frozen violations are silently orphaned. Changing one of these strings is a breaking
+change of the library. An app that already has a frozen store written by its own copy of the rules regenerates it once when
+it switches: delete the files of the old keys under `archunit_store` (and the line in `stored.rules`) and let ArchUnit create
+the new ones (`freeze.store.default.allowStoreCreation=true` in the test `archunit.properties`). An empty store needs nothing.
+
+
+
+Register a new direct-library consumer with [internal-ci dependency updates](https://github.com/javanix-portal/internal-ci/blob/main/docs/dependencies.md).
+The [platform contract](https://github.com/javanix-portal/infrastructure/blob/main/docs/contracts/application-platform-v1.md) defines chart/namespace ownership.
