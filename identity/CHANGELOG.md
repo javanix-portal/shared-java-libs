@@ -4,6 +4,8 @@ Versions are the git tags `identity-vX.Y.Z` (release product `lib-identity`); ne
 
 ## [Unreleased]
 
+## [0.3.0] (2026-12-23)
+
 - **Common account lifecycle.** Each app's JPA repository implements `PortalAccountStore` for its local users row. The library supplies `PortalAccountManager`, `CurrentUser`, `CurrentUserProvider` and `UserCreatedEvent`; apps retain their schema and sign-up listeners. Profile and credential data remain IdP-owned. `UserPrincipal` now carries the display name and avatar of the login; `CurrentUser.displayName` falls back to `user` for sessions created by an earlier version. New `AccountEndpoints` bean: the shared parts of `DELETE /me` (delete the data and every session, end the current one) and `GET /me/export` (the dated attachment envelope); the app keeps its generated API and the export content. New `portal.security.account-cache-ttl` (default `0s`, one store lookup per request): trust an active account for that long across requests; a disabled or deleted account is rejected after at most the TTL. A login whose `sub` is not a UUID now fails as `invalid_id_token` instead of a 500.
 
 ## [0.2.3] (2026-12-12)
