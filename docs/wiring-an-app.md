@@ -4,8 +4,15 @@ Dependency repository/coordinates and release-maintained version examples: [READ
 Each app pins identity/web/testkit independently in its own version catalog. Spring dependencies are supplied by the app's Boot BOM.
 
 The app supplies Spring MVC, Security, OAuth2 client, Actuator, Validation and its session store (JDBC in portal apps).
-Implement PortalAccounts through the app's AccountService; optional AccountErasure removes app-owned data on the IdP notice.
-Account entities, controllers, schema and export contributors remain app-owned.
+Have each service's `UserRepository` implement `PortalAccountStore` directly with small default methods. The shared library
+supplies `PortalAccountManager`, `CurrentUser`, `CurrentUserProvider` and `UserCreatedEvent`. The IdP issues its stable
+internal UUID as OIDC `sub`; the manager uses that UUID as the service-local user id and owner key in domain tables. Keep
+the minimal service-owned row needed for local ownership checks, account erasure and transaction-scoped user locks. Do not
+copy upstream credentials or profile fields into service tables. The manager handles `AccountErasure`; app listeners create
+app-specific defaults in the same sign-up transaction.
+`AccountEndpoints` supplies the shared parts of `DELETE /me` (data, every session, current session) and the `GET /me/export`
+attachment; the controller maps `CurrentUser` to its generated `Me` and assembles its own export. `portal.security.account-cache-ttl`
+(default `0s`) trusts an active account across requests for that long, so a disabled account loses access within the TTL.
 
 ## Configuration and extension points
 

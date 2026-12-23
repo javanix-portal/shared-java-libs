@@ -66,10 +66,10 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The OIDC client login and the session security of a portal app, switched on by the classes on the classpath and
- * {@code portal.security.enabled} (default true). The app provides a {@link PortalAccounts} bean and the properties
- * {@code portal.auth.idp.*}; what differs per app goes through {@code portal.security.*} and
- * {@link PortalSecurityCustomizer} beans. The beans back off when the app defines its own of the same type.
+ * The OIDC client login and session security of a portal app, switched on by the classes on the classpath and
+ * {@code portal.security.enabled} (default true). The app supplies {@link PortalAccountStore} and
+ * {@code portal.auth.idp.*}; account beans are wired from that store. App differences go through
+ * {@code portal.security.*} and {@link PortalSecurityCustomizer}.
  */
 @AutoConfiguration(beforeName = {
         "org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration",

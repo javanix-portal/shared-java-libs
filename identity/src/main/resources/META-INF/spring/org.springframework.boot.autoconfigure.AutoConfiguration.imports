@@ -1,1 +1,2 @@
 com.javanix.portal.identity.autoconfigure.PortalIdentityAutoConfiguration
+com.javanix.portal.identity.autoconfigure.PortalAccountAutoConfiguration

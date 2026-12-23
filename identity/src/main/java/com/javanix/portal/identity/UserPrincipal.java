@@ -12,13 +12,19 @@ import org.springframework.security.oauth2.core.oidc.OidcUserInfo;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 /**
- * Principal stored in the session's security context; carries only the id, so no stale profile data. It is an
- * {@code OidcUser} only so the oauth2Login filter accepts it for an OpenID registration; there are no claims. The one
- * IdP artifact kept is the raw ID token string, because the IdP's end-session endpoint needs it as
- * {@code id_token_hint}; it is null for sessions that did not come from the IdP login. {@link #getIdToken()} wraps it
- * in a claim-less token only because Spring's logout handler reads the value from an {@code OidcIdToken}.
+ * Principal stored in the server-side session. It carries the account id, the current display name and avatar from the
+ * validated login response, and the raw ID token string needed by the IdP's end-session endpoint as {@code id_token_hint}.
+ * Profile claims are session-scoped and are not written to the portal account tables. It is an {@code OidcUser} only so
+ * the oauth2Login filter accepts it for an OpenID registration; {@link #getClaims()} remains empty. The token is null
+ * for sessions that did not come from IdP login. {@link #getIdToken()} wraps it in a claim-less token because Spring's
+ * logout handler reads the value from an {@code OidcIdToken}.
  */
-public record UserPrincipal(UUID id, String idToken) implements OidcUser, Serializable {
+public record UserPrincipal(UUID id, String idToken, String displayName, String avatarUrl) implements OidcUser, Serializable {
+
+    /** Creates a principal without display claims. */
+    public UserPrincipal(UUID id, String idToken) {
+        this(id, idToken, null, null);
+    }
 
     @Override
     public Map<String, Object> getClaims() {

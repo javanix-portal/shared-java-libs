@@ -1,5 +1,5 @@
 // OIDC client login and session security of the portal apps: the properties, the security filter chains, the session
-// principal, the login and logout handlers and the security problems. No JPA entities and no tables here (step 2).
+// principal, the login and logout handlers and the security problems. No JPA entities and no tables here: the app's repository implements PortalAccountStore.
 // Every Spring dependency is compileOnly: the app brings its own Boot, the autoconfiguration backs off without the classes.
 dependencies {
     val boot = platform(libs.spring.boot.dependencies)
@@ -14,6 +14,7 @@ dependencies {
     compileOnly("org.springframework.boot:spring-boot-starter-actuator")
     compileOnly("org.springframework.boot:spring-boot-starter-validation")
     compileOnly("org.springframework.session:spring-session-core")
+    compileOnly("org.springframework:spring-tx")
 
     testImplementation(boot)
     testImplementation(project(":testkit"))
@@ -23,6 +24,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-actuator")
     testImplementation("org.springframework.boot:spring-boot-starter-validation")
     testImplementation("org.springframework.session:spring-session-core")
+    testImplementation("org.springframework:spring-tx")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.security:spring-security-test")

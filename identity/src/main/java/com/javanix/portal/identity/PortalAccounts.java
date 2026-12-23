@@ -2,11 +2,7 @@ package com.javanix.portal.identity;
 
 import java.util.UUID;
 
-/**
- * The one thing an app provides for sign-in: turn the IdP profile into the app's user. The library validates the ID
- * token and builds the session; the user table, the credential and the sign-up event stay in the app (step 2 of the
- * shared code moves the generic part).
- */
+/** Sign-in SPI used by the shared OIDC user service. {@link PortalAccountManager} provides the common implementation. */
 public interface PortalAccounts {
 
     /**

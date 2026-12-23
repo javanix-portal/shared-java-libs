@@ -1,6 +1,7 @@
 package com.javanix.portal.identity;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -34,12 +35,16 @@ public record PortalProperties(URI appsUrl, @DefaultValue Security security) {
      *                       ({@code portal.security.csp.worker-src=blob:})
      * @param signUpLocales  the locales an account can start with; the first is the default when the IdP callback's
      *                       Accept-Language matches none
+     * @param accountCacheTtl how long an active account is trusted without asking the app's store again; zero (the
+     *                       default) checks the store once per request. A disabled or deleted account stays signed in
+     *                       for at most this long.
      */
     public record Security(
             @DefaultValue("true") boolean enabled,
             @DefaultValue("https://avatars.githubusercontent.com") String avatarHost,
             @DefaultValue List<String> publicGet,
             @DefaultValue Map<String, List<String>> csp,
-            @DefaultValue({"en", "ru", "uk"}) List<String> signUpLocales) {
+            @DefaultValue({"en", "ru", "uk"}) List<String> signUpLocales,
+            @DefaultValue("0s") Duration accountCacheTtl) {
     }
 }

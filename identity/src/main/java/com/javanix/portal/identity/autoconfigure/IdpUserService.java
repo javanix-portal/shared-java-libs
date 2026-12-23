@@ -17,9 +17,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;
 
 /**
- * Turns the validated ID token into the account: logs the user in or creates it (the app's {@link PortalAccounts}) and
- * hands back the session principal (id and the raw ID token string). The profile comes from the ID token alone; the
- * registration has no userinfo endpoint.
+ * Turns the validated ID token into an account through {@link PortalAccounts} and creates the session principal with
+ * its id, display name, avatar and raw ID token. Profile claims come from the ID token; no userinfo request is made.
  */
 class IdpUserService implements OAuth2UserService<OidcUserRequest, OidcUser> {
 
@@ -45,7 +44,12 @@ class IdpUserService implements OAuth2UserService<OidcUserRequest, OidcUser> {
         var profile = new ExternalProfile(token.getSubject(), token.getPreferredUsername(), token.getFullName(),
                 token.getPicture());
         try {
-            return new UserPrincipal(accounts.loginOrCreate(profile, signUpLocale()), token.getTokenValue());
+            var displayName = profile.name() == null || profile.name().isBlank() ? profile.login() : profile.name();
+            return new UserPrincipal(accounts.loginOrCreate(profile, signUpLocale()), token.getTokenValue(),
+                    displayName, profile.avatarUrl());
+        } catch (IllegalArgumentException e) {
+            // the shared account lifecycle keys accounts by the IdP's UUID subject
+            throw new OAuth2AuthenticationException(new OAuth2Error("invalid_id_token"), e);
         } catch (AccountDisabledException e) {
             // surfaces as the generic login failure; no session is created
             throw new OAuth2AuthenticationException(new OAuth2Error("account_disabled"), e);
